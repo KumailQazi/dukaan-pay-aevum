@@ -7,7 +7,17 @@ import { type Hex } from 'viem';
 import { CreditCard, Store, ShieldCheck, Terminal } from 'lucide-react';
 
 export const App: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'pay' | 'merchant' | 'verify'>('pay');
+  const getInitialTab = () => {
+    if (typeof window !== 'undefined') {
+      const param = new URLSearchParams(window.location.search).get('tab');
+      if (param === 'merchant' || param === 'verify' || param === 'pay') {
+        return param;
+      }
+    }
+    return 'pay';
+  };
+
+  const [activeTab, setActiveTab] = useState<'pay' | 'merchant' | 'verify'>(getInitialTab());
   const [activeBill, setActiveBill] = useState<BillStruct | null>(null);
   const [activeSig, setActiveSig] = useState<Hex | null>(null);
 
