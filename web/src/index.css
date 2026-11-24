@@ -1,0 +1,11 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  margin: 0;
+  font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: #E4E3DD;
+  background-image: radial-gradient(circle at 16px 16px, rgba(17, 24, 26, 0.04) 1px, transparent 1.2px);
+  background-size: 16px 16px;
+}

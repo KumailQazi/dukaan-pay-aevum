@@ -1,0 +1,17 @@
+# Dependencies & Build artifacts
+node_modules/
+dist/
+out/
+cache/
+artifacts/
+broadcast/
+
+# Environment & Secrets (Zero Secrets Policy)
+.env
+.env.local
+*.pem
+*.key
+
+# System & IDE
+.DS_Store
+*.log

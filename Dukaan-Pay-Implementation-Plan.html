@@ -1,0 +1,778 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dukaan Pay — implementation plan for Aevum Builder Challenge #1</title>
+<meta name="description" content="Implementation plan and differentiation strategy for a verifiable shop-bill payment app on QDay Aevum Testnet, for Aevum Builder Challenge #1.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+
+*{box-sizing:border-box}
+:root{
+  --paper:#E4E3DD; --surface:#FBFAF7; --surface-2:#EFEEE8;
+  --ink:#11181A; --ink-soft:#2F3B3F; --muted:#576266;
+  --stamp:#9A2A24; --stamp-weak:#F2E2DF;
+  --ledger:#12574A; --ledger-weak:#DBE7E1;
+  --amber:#7E5407;
+  --line:color-mix(in oklab,var(--ink) 15%,transparent);
+  --line-soft:color-mix(in oklab,var(--ink) 8%,transparent);
+  --code-bg:#0F1618; --code-ink:#D8E1DC; --code-dim:#7C8F88;
+  --step--1:clamp(.78rem,.75rem + .13vw,.845rem);
+  --step-0:clamp(1rem,.96rem + .22vw,1.09rem);
+  --step-1:clamp(1.16rem,1.06rem + .5vw,1.42rem);
+  --step-2:clamp(1.5rem,1.28rem + 1.1vw,2.15rem);
+  --step-3:clamp(2.15rem,1.6rem + 2.5vw,3.75rem);
+  --gap:clamp(1.8rem,1.3rem + 2.2vw,3.4rem);
+  --radius:11px;
+  --shadow:0 1px 2px rgba(17,24,26,.05),0 10px 26px -16px rgba(17,24,26,.3);
+  --font-display:"Bricolage Grotesque","Hiragino Sans","Yu Gothic","Noto Sans JP",sans-serif;
+  --font-body:"IBM Plex Sans","Hiragino Sans","Yu Gothic","Noto Sans JP",sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font-body);
+  font-size:var(--step-0);line-height:1.62;font-optical-sizing:auto;
+  background-image:radial-gradient(circle at 16px 16px,color-mix(in oklab,var(--ink) 4%,transparent) 1px,transparent 1.2px);
+  background-size:16px 16px}
+.wrap{max-width:76rem;margin:0 auto;padding:0 clamp(1rem,.6rem + 2vw,2.6rem)}
+strong{font-weight:600}
+a{color:var(--ledger);text-decoration:none;border-bottom:1px solid color-mix(in oklab,var(--ledger) 38%,transparent);word-break:break-word}
+a:hover{border-bottom-color:var(--ledger)}
+:focus-visible{outline:2px solid var(--ledger);outline-offset:3px;border-radius:3px}
+code{font-family:var(--font-mono);font-size:.86em;background:var(--surface-2);padding:.08em .34em;
+  border-radius:3px;border:1px solid var(--line-soft);word-break:break-word}
+
+.hero{padding:clamp(2rem,1.4rem + 3vw,3.8rem) 0 clamp(1.4rem,1rem + 2vw,2.6rem)}
+.kicker{font-family:var(--font-mono);font-size:var(--step--1);letter-spacing:.15em;text-transform:uppercase;
+  color:var(--muted);margin:0 0 1rem;display:flex;flex-wrap:wrap;gap:.45rem .9rem;align-items:center}
+.kicker .sq{width:7px;height:7px;background:var(--stamp);display:inline-block;transform:rotate(45deg)}
+h1{font-family:var(--font-display);font-weight:600;font-size:var(--step-3);line-height:1.01;
+  letter-spacing:-.034em;margin:0 0 1.05rem;max-width:24ch}
+.standfirst{font-size:var(--step-1);line-height:1.44;color:var(--ink-soft);max-width:58ch;margin:0 0 1.4rem}
+.usp-line{border-left:3px solid var(--stamp);padding:.15rem 0 .15rem 1rem;margin:0 0 2rem;max-width:62ch;
+  font-size:var(--step-1);line-height:1.4;font-family:var(--font-display);font-weight:500;letter-spacing:-.012em}
+.usp-line span{color:var(--stamp)}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:1px;background:var(--line);
+  border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.meta > div{background:var(--surface);padding:.72rem .92rem}
+.meta dt{font-family:var(--font-mono);font-size:var(--step--1);letter-spacing:.1em;text-transform:uppercase;
+  color:var(--muted);margin:0 0 .18rem}
+.meta dd{margin:0;font-size:.9rem;font-weight:500;line-height:1.32;font-family:var(--font-mono);letter-spacing:-.01em}
+
+.scorecard{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  padding:clamp(1.1rem,.9rem + 1vw,1.9rem);box-shadow:var(--shadow)}
+.scorecard h2{font-family:var(--font-display);font-size:var(--step-1);font-weight:600;letter-spacing:-.014em;margin:0 0 .3rem}
+.scorecard .note{margin:0 0 1.3rem;color:var(--muted);font-size:.9rem;max-width:56ch}
+.srow{display:grid;grid-template-columns:minmax(9rem,14rem) 1fr auto;gap:.85rem;align-items:center;padding:.3rem 0}
+.slabel{font-size:.885rem;line-height:1.24}
+.strack{display:flex;flex-direction:column;gap:3px}
+.sbar{height:6px;border-radius:2px}
+.sbar-base{background:color-mix(in oklab,var(--ink) 15%,var(--surface))}
+.sbar-target{background:var(--ledger)}
+.snum{font-family:var(--font-mono);font-size:.82rem;color:var(--muted);white-space:nowrap;text-align:right}
+.snum b{color:var(--ink);font-weight:600}
+.stotal{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);
+  margin-top:.85rem;padding-top:.75rem;font-family:var(--font-mono);font-size:.85rem;color:var(--muted);gap:1rem;flex-wrap:wrap}
+.stotal .big{font-family:var(--font-display);font-size:var(--step-1);letter-spacing:-.014em;color:var(--ink);font-weight:600}
+.legend{display:flex;gap:1.1rem;flex-wrap:wrap;margin-top:.8rem;font-size:.76rem;color:var(--muted);font-family:var(--font-mono)}
+.legend i{display:inline-block;width:16px;height:6px;border-radius:2px;margin-right:.35rem;vertical-align:middle}
+
+.sec{display:grid;grid-template-columns:3.4rem 1fr;gap:0 clamp(.5rem,1.4vw,1.5rem);padding-block:var(--gap);
+  border-top:1px solid var(--line-soft)}
+.sec-index{grid-column:1;font-family:var(--font-mono);font-size:var(--step--1);letter-spacing:.06em;
+  color:var(--muted);padding-top:.5rem}
+.sec-body{grid-column:2;min-width:0}
+h2.sh{font-family:var(--font-display);font-size:var(--step-2);font-weight:600;line-height:1.08;
+  letter-spacing:-.026em;margin:0 0 .65rem;max-width:32ch}
+.sec-body > p{max-width:70ch;margin:0 0 .95rem}
+.sec-body > p.lede{font-size:var(--step-1);line-height:1.44;color:var(--ink-soft);max-width:57ch}
+h3.sub{font-family:var(--font-mono);font-size:var(--step--1);letter-spacing:.13em;text-transform:uppercase;
+  color:var(--muted);margin:2rem 0 .6rem;font-weight:500}
+
+.pillars{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--radius);
+  overflow:hidden;margin:1.3rem 0 0;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr))}
+.pillar{background:var(--surface);padding:clamp(1rem,.85rem + .7vw,1.5rem);display:flex;flex-direction:column}
+.pillar .pid{font-family:var(--font-mono);font-size:var(--step--1);letter-spacing:.12em;color:var(--stamp);margin-bottom:.5rem}
+.pillar h3{font-family:var(--font-display);font-size:var(--step-1);font-weight:600;letter-spacing:-.014em;
+  margin:0 0 .5rem;line-height:1.18}
+.pillar p{margin:0 0 .7rem;font-size:.93rem;color:var(--ink-soft);line-height:1.5}
+.pillar .proof{margin-top:auto;font-family:var(--font-mono);font-size:.74rem;letter-spacing:.03em;color:var(--ledger);
+  border-top:1px solid var(--line-soft);padding-top:.6rem;line-height:1.55}
+
+.tbl-wrap{overflow-x:auto;margin:1.3rem 0 0;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:.885rem;min-width:33rem}
+caption{text-align:left;font-family:var(--font-mono);font-size:var(--step--1);letter-spacing:.1em;
+  text-transform:uppercase;color:var(--muted);padding:.8rem 1rem .15rem}
+th,td{text-align:left;padding:.58rem .9rem;border-bottom:1px solid var(--line-soft);vertical-align:top;line-height:1.42}
+thead th{font-family:var(--font-mono);font-size:var(--step--1);letter-spacing:.07em;text-transform:uppercase;
+  color:var(--muted);font-weight:500;border-bottom:1px solid var(--line);background:var(--surface-2)}
+tbody tr:last-child td{border-bottom:none}
+td.num{font-family:var(--font-mono);white-space:nowrap;font-variant-numeric:tabular-nums}
+td.mono{font-family:var(--font-mono);font-size:.82rem}
+tbody tr:hover td{background:color-mix(in oklab,var(--ledger) 5%,transparent)}
+
+pre{background:var(--code-bg);color:var(--code-ink);border-radius:var(--radius);padding:1rem 1.1rem;
+  overflow-x:auto;margin:.9rem 0 0;font-family:var(--font-mono);font-size:.79rem;line-height:1.6;
+  border:1px solid #080e10}
+pre code{background:none;border:none;padding:0;font-size:inherit;color:inherit}
+pre .c{color:var(--code-dim)}
+pre .k{color:#8FCBAE}
+pre .s{color:#E6C88A}
+
+ul.plain{list-style:none;padding:0;margin:1rem 0 0;display:grid;gap:.5rem;max-width:70ch}
+ul.plain li{padding-left:1.4rem;position:relative;font-size:.93rem;line-height:1.5}
+ul.plain li::before{content:"";position:absolute;left:.15rem;top:.6em;width:6px;height:6px;
+  border:1.5px solid var(--ledger);border-radius:1px}
+ul.plain li.no::before{border-color:var(--stamp);border-radius:50%;border-style:dashed}
+
+.callout{border-left:3px solid var(--stamp);background:var(--surface);padding:.85rem 1.05rem;
+  border-radius:0 var(--radius) var(--radius) 0;margin:1.15rem 0 0;font-size:.93rem;max-width:70ch;box-shadow:var(--shadow)}
+.callout.led{border-left-color:var(--ledger)}
+.callout p{margin:0 0 .45rem}
+.callout p:last-child{margin:0}
+.callout b{font-family:var(--font-mono);font-size:.74rem;letter-spacing:.13em;text-transform:uppercase;
+  display:block;margin-bottom:.32rem;color:var(--stamp)}
+.callout.led b{color:var(--ledger)}
+
+.stack{display:grid;gap:.7rem;margin:1.3rem 0 0}
+.node{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:.95rem 1.05rem;box-shadow:var(--shadow)}
+.node h4{font-family:var(--font-mono);font-size:var(--step--1);letter-spacing:.11em;text-transform:uppercase;
+  color:var(--muted);margin:0 0 .45rem;font-weight:500}
+.node ul{margin:0;padding-left:1rem;columns:2;column-gap:1.5rem;font-size:.9rem;line-height:1.48}
+.node li{margin-bottom:.22rem;break-inside:avoid}
+.node.chain{background:var(--ink);color:#E7EDE9;border-color:var(--ink)}
+.node.chain h4{color:#91A69D}
+.node.chain li::marker{color:#7CA393}
+.arrow{font-family:var(--font-mono);font-size:var(--step--1);letter-spacing:.1em;color:var(--muted);
+  display:flex;align-items:center;gap:.55rem;padding-left:1.05rem;text-transform:uppercase}
+.arrow::before{content:"";width:1px;height:20px;background:var(--line);margin-left:.15rem}
+
+ol.steps{list-style:none;counter-reset:s;margin:1.3rem 0 0;padding:0;display:grid;gap:1px;
+  background:var(--line);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+ol.steps li{counter-increment:s;background:var(--surface);padding:.9rem 1.05rem;display:grid;
+  grid-template-columns:1.8rem 1fr;gap:.1rem .8rem}
+ol.steps li::before{content:counter(s,decimal-leading-zero);grid-row:span 3;font-family:var(--font-mono);
+  font-size:.76rem;color:var(--muted);padding-top:.16rem}
+ol.steps h4{margin:0;font-family:var(--font-display);font-size:1rem;font-weight:600;grid-column:2;letter-spacing:-.005em}
+ol.steps p{margin:.12rem 0 0;grid-column:2;font-size:.9rem;color:var(--ink-soft);max-width:66ch;line-height:1.5}
+ol.steps .tagline{grid-column:2;margin-top:.5rem;display:flex;flex-wrap:wrap;gap:.35rem}
+ol.steps .when{font-family:var(--font-mono);font-size:.74rem;letter-spacing:.08em;color:var(--muted);grid-column:2;margin-top:.3rem}
+
+.stamp{font-family:var(--font-mono);font-size:.7rem;letter-spacing:.15em;text-transform:uppercase;
+  border:1.5px solid currentColor;border-radius:3px;padding:.13rem .45rem;display:inline-block;
+  transform:rotate(-1.3deg);font-weight:600}
+.stamp.ok{color:var(--ledger)}
+.stamp.warn{color:var(--amber)}
+.stamp.bad{color:var(--stamp)}
+
+figure{margin:1.3rem 0 0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  padding:1rem;box-shadow:var(--shadow)}
+figure svg{width:100%;height:auto;display:block}
+figcaption{font-family:var(--font-mono);font-size:var(--step--1);letter-spacing:.05em;color:var(--muted);
+  margin-top:.7rem;line-height:1.5}
+
+footer{border-top:1px solid var(--line);margin-top:var(--gap);padding:1.5rem 0 3rem;font-size:.83rem;
+  color:var(--muted);max-width:70ch}
+footer p{margin:0 0 .45rem}
+footer h4{font-family:var(--font-mono);font-size:var(--step--1);letter-spacing:.11em;text-transform:uppercase;
+  color:var(--ink-soft);margin:1.1rem 0 .5rem;font-weight:500}
+.srclist{list-style:none;padding:0;margin:0;display:grid;gap:.4rem;font-size:.84rem}
+.srclist li{line-height:1.45;word-break:break-word}
+
+@media (max-width:640px){
+  .sec{grid-template-columns:1fr}
+  .sec-index{padding-top:0;margin-bottom:.3rem}
+  .sec-body{grid-column:1}
+  .srow{grid-template-columns:1fr auto}
+  .strack{grid-column:1/-1;grid-row:2}
+  .node ul{columns:1}
+  ol.steps li{grid-template-columns:1.5rem 1fr}
+}
+@media (prefers-reduced-motion:no-preference){
+  .pillar,.node{animation:rise .45s cubic-bezier(.2,.7,.3,1) both}
+  @keyframes rise{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+}
+@media print{
+  :root{--paper:#fff;--shadow:none}
+  body{background:#fff;font-size:10.5pt;background-image:none}
+  .sec{padding-block:1.3rem}
+  pre,.tbl-wrap,figure,ol.steps li{break-inside:avoid}
+}
+@page{size:A4;margin:16mm}
+
+.slabel .why{display:block;color:var(--muted);font-size:.735rem;font-family:var(--font-mono);
+  letter-spacing:.005em;line-height:1.4;margin-top:.15rem}
+.snum .of{opacity:.5}
+.tree{background:var(--code-bg);color:var(--code-ink);border-radius:var(--radius);padding:1rem 1.1rem;
+  overflow-x:auto;font-family:var(--font-mono);font-size:.775rem;line-height:1.68;border:1px solid #080e10}
+.tree .d{color:#8FCBAE}
+.tree .f{color:var(--code-ink)}
+.tree .n{color:var(--code-dim)}
+.tree .r{color:#E6C88A}
+.split{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--radius);
+  overflow:hidden;margin:1.3rem 0 0;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr))}
+.who{background:var(--surface);padding:1.05rem 1.15rem}
+.who h4{font-family:var(--font-display);font-size:1.02rem;font-weight:600;margin:0 0 .15rem}
+.who .role{font-family:var(--font-mono);font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--stamp);margin-bottom:.6rem}
+.who ul{margin:0;padding-left:1rem;font-size:.9rem;line-height:1.5;color:var(--ink-soft)}
+.who li{margin-bottom:.25rem}
+.dod{border:1.5px dashed color-mix(in oklab,var(--ledger) 45%,transparent);border-radius:var(--radius);
+  padding:1rem 1.15rem;margin:1.2rem 0 0;background:color-mix(in oklab,var(--ledger) 5%,var(--surface))}
+.dod h4{font-family:var(--font-mono);font-size:.74rem;letter-spacing:.13em;text-transform:uppercase;
+  color:var(--ledger);margin:0 0 .6rem;font-weight:600}
+.dod ol{margin:0;padding-left:1.15rem;font-size:.92rem;line-height:1.55}
+.dod li{margin-bottom:.3rem}
+
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <p class="kicker"><span class="sq"></span> Implementation plan <span aria-hidden="true">/</span> Aevum Builder Challenge #1 <span aria-hidden="true">/</span> Nov 2026</p>
+  <h1>Dukaan Pay: a shop bill that can prove itself</h1>
+  <p class="standfirst">One end-to-end flow on QDay Aevum Testnet: a shop signs a bill, a customer pays it in test tUSD8, and anyone can re-derive the receipt from the chain alone. The plan below is built backwards from the seven scoring criteria.</p>
+
+  <p class="usp-line">The wedge, in one line: <span>the amount the customer pays is the amount the shop cryptographically signed</span> — and the receipt is checkable without our servers.</p>
+
+  <dl class="meta">
+    <div><dt>Deadline</dt><dd>11 Dec 2026<br>08:00 UTC</dd></div>
+    <div><dt>Chain</dt><dd>44005 / 0xABE5</dd></div>
+    <div><dt>Token</dt><dd>tUSD8 · 6 dp</dd></div>
+    <div><dt>Contract</dt><dd>tUSD8: 0x4565…3483</dd></div>
+    <div><dt>Team</dt><dd>2 (Kumail · Mary)</dd></div>
+    <div><dt>Build target</dt><dd>Shanghai</dd></div>
+  </dl>
+</header>
+
+<main>
+
+<section class="scorecard" aria-labelledby="sc-h">
+  <h2 id="sc-h">The score you actually have to move</h2>
+  <p class="note">Left of each bar is what a competent-but-conventional submission earns. Right is what this plan targets. The gap is not in the code — it is in the four things the guide repeats: guardrails, verifiable proof, non-trivial design, and a demo that survives a live audience.</p>
+  <div class="srow"><div class="slabel">Innovation &amp; originality<br><span class="why">signed bill, payee registry, serverless proof</span></div><div class="strack"><div class="sbar sbar-base" style="width:45.0%"></div><div class="sbar sbar-target" style="width:85.0%"></div></div><div class="snum">9 &rarr; <b>17</b><span class="of">/20</span></div></div>
+<div class="srow"><div class="slabel">Technical quality &amp; platform integration<br><span class="why">invariant-tested contract, idempotent client</span></div><div class="strack"><div class="sbar sbar-base" style="width:35.0%"></div><div class="sbar sbar-target" style="width:70.0%"></div></div><div class="snum">7 &rarr; <b>14</b><span class="of">/15</span></div></div>
+<div class="srow"><div class="slabel">Safety, trust &amp; controls<br><span class="why">three-way match, nonce, expiry, audit trail</span></div><div class="strack"><div class="sbar sbar-base" style="width:25.0%"></div><div class="sbar sbar-target" style="width:70.0%"></div></div><div class="snum">5 &rarr; <b>14</b><span class="of">/15</span></div></div>
+<div class="srow"><div class="slabel">User experience &amp; presentation<br><span class="why">designed failure states, QR handoff</span></div><div class="strack"><div class="sbar sbar-base" style="width:40.0%"></div><div class="sbar sbar-target" style="width:65.0%"></div></div><div class="snum">8 &rarr; <b>13</b><span class="of">/15</span></div></div>
+<div class="srow"><div class="slabel">Real-world utility &amp; market potential<br><span class="why">Pakistan retail POS, zero-gas shop</span></div><div class="strack"><div class="sbar sbar-base" style="width:40.0%"></div><div class="sbar sbar-target" style="width:65.0%"></div></div><div class="snum">8 &rarr; <b>13</b><span class="of">/15</span></div></div>
+<div class="srow"><div class="slabel">Demo<br><span class="why">tamper + already-paid shown live</span></div><div class="strack"><div class="sbar sbar-base" style="width:30.0%"></div><div class="sbar sbar-target" style="width:45.0%"></div></div><div class="snum">6 &rarr; <b>9</b><span class="of">/10</span></div></div>
+<div class="srow"><div class="slabel">Documentation<br><span class="why">ADRs, threat model, verify CLI</span></div><div class="strack"><div class="sbar sbar-base" style="width:30.0%"></div><div class="sbar sbar-target" style="width:45.0%"></div></div><div class="snum">6 &rarr; <b>9</b><span class="of">/10</span></div></div>
+  <div class="stotal"><span>Baseline vs. planned total</span><span class="big">49 → 89 / 100</span></div>
+  <p class="legend"><span><i class="sbar-base" style="display:inline-block"></i>conventional build</span><span><i class="sbar-target" style="display:inline-block"></i>this plan</span></p>
+</section>
+
+<section class="sec" aria-labelledby="s2">
+  <div class="sec-index">02</div>
+  <div class="sec-body">
+    <h2 class="sh" id="s2">What everyone else is about to submit</h2>
+    <p class="lede">A React checkout page that calls <code>transferFrom</code>, a screenshot of a green tick, and a README written the night before. It scores well on nothing that carries weight.</p>
+    <p>That build is not wrong — it is just table stakes. It fails in four predictable places, and each one is a place to take points:</p>
+    <div class="tbl-wrap">
+      <table>
+        <caption>Where a conventional bill-payment demo loses points</caption>
+        <thead><tr><th scope="col">The default build</th><th scope="col">What a judge sees</th><th scope="col">Points at risk</th></tr></thead>
+        <tbody>
+          <tr><td>Amount is a form field in the customer's browser</td><td>Nothing stops a customer paying 0.01 for a $40 bill; the shop has no way to show what it had asked for</td><td class="num">Innovation, Safety</td></tr>
+          <tr><td>"Paid" is a client-side <code>true</code> after <code>await tx.wait()</code></td><td>No independent check. If the backend is down or lying, the receipt means nothing</td><td class="num">Safety, Demo</td></tr>
+          <tr><td>Only the happy path exists</td><td>Judge asks "what if I reject it?" and the answer is a broken screen or an unhandled promise</td><td class="num">UX, Demo</td></tr>
+          <tr><td>No story about who pays gas or how a shop joins</td><td>Reads as a student exercise, not a product with a route to mainnet</td><td class="num">Utility, Innovation</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout"><b>The opening</b><p>Every one of those four failures is fixable with design decisions that cost days, not weeks — and that is exactly what the 20-point innovation and 15-point safety criteria are asking for.</p></div>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="s3">
+  <div class="sec-index">03</div>
+  <div class="sec-body">
+    <h2 class="sh" id="s3">Four pillars no other team will ship</h2>
+    <p class="lede">Pick these, protect them, and let everything else be boring. Each pillar exists to convert a scoring criterion into something a judge can see happen on screen.</p>
+
+    <div class="pillars">
+      <article class="pillar">
+        <p class="pid">Pillar 01</p>
+        <h3>The bill is signed, not typed</h3>
+        <p>The shop signs a bill off-chain with EIP-712: <code>merchant, amount, memo, billId, deadline, nonce</code>. The customer's wallet submits that signature with the payment. Edit one character of the amount and the contract reverts.</p>
+        <p>This is Confirmation of Payee done as a mechanism instead of a label — and it costs the shop zero gas, because nothing is written until the customer pays.</p>
+        <p class="proof">Proves: innovation · trust · payee confirmation</p>
+      </article>
+      <article class="pillar">
+        <p class="pid">Pillar 02</p>
+        <h3>The receipt is a three-way match</h3>
+        <p>Our receipt asserts three facts agree: the signed bill intent, the <code>BillPaid</code> event, and the actual tUSD8 balance delta of the shop. If any two disagree, we print a red mismatch instead of a tick.</p>
+        <p>Most teams check one of the three. Showing the reconciliation is the difference between a receipt and a claim.</p>
+        <p class="proof">Proves: technical quality · audit trail</p>
+      </article>
+      <article class="pillar">
+        <p class="pid">Pillar 03</p>
+        <h3>The proof page has no backend</h3>
+        <p>Receipts are rendered from chain data by a static page. A judge with the tx hash and no access to our app can still verify a payment using a 120-line Node script that reads only the RPC.</p>
+        <p>Nothing can go stale, nothing can go offline mid-demo, and the claim "we can't fake this" becomes literally true.</p>
+        <p class="proof">Proves: demo reliability · verifiable receipts</p>
+      </article>
+      <article class="pillar">
+        <p class="pid">Pillar 04</p>
+        <h3>One bill, one payment, for a stated window</h3>
+        <p>Every bill carries a deadline and a per-merchant nonce. Pay twice, pay late, pay a cancelled bill, or replay a signature — each reverts with its own named error, and the UI has a designed screen for it.</p>
+        <p>Idempotency is not an afterthought here; it is the demo's best 30 seconds.</p>
+        <p class="proof">Proves: safety · robustness · retries</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="s4">
+  <div class="sec-index">04</div>
+  <div class="sec-body">
+    <h2 class="sh" id="s4">Architecture: off-chain intent, on-chain settlement, independent proof</h2>
+    <p class="lede">Three bands, one direction. The shop never needs gas or a wallet on the testnet just to show a bill; the customer's single transaction settles it; the receipt is derivable by a stranger.</p>
+
+    <figure>
+      <svg viewBox="0 0 880 372" role="img" aria-labelledby="dgm-t dgm-d">
+<title id="dgm-t">Payment architecture</title>
+<desc id="dgm-d">Off-chain signed bill, on-chain verification and settlement in tUSD8, then independent proof.</desc>
+<defs>
+<marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+<path d="M 0 0 L 10 5 L 0 10 z" fill="#12574A"/>
+</marker>
+</defs>
+<text x="0" y="16" font-family="IBM Plex Mono,monospace" font-size="10" letter-spacing="2.2" fill="#576266">OFF-CHAIN · ZERO GAS FOR THE SHOP</text>
+<g>
+  <rect x="0" y="30" width="196" height="64" rx="9" fill="#FBFAF7" stroke="#11181A22"/>
+  <text x="14" y="56" font-family="IBM Plex Mono,monospace" font-size="12.5" font-weight="600" fill="#11181A">Shop terminal</text>
+  <text x="14" y="76" font-family="IBM Plex Mono,monospace" font-size="10.5" fill="#576266">bill + memo, no tx</text>
+</g>
+<line x1="200" y1="62" x2="229" y2="62" stroke="#12574A" stroke-width="1.5" marker-end="url(#ah)"/>
+<g>
+  <rect x="240" y="30" width="214" height="64" rx="9" fill="#FBFAF7" stroke="#11181A22"/>
+  <text x="254" y="56" font-family="IBM Plex Mono,monospace" font-size="12.5" font-weight="600" fill="#11181A">EIP-712 signed bill</text>
+  <text x="254" y="76" font-family="IBM Plex Mono,monospace" font-size="10.5" fill="#576266">merchant sig · deadline</text>
+</g>
+<line x1="458" y1="62" x2="487" y2="62" stroke="#12574A" stroke-width="1.5" marker-end="url(#ah)"/>
+<g>
+  <rect x="498" y="30" width="196" height="64" rx="9" fill="#FBFAF7" stroke="#11181A22"/>
+  <text x="512" y="56" font-family="IBM Plex Mono,monospace" font-size="12.5" font-weight="600" fill="#11181A">QR / deep link</text>
+  <text x="512" y="76" font-family="IBM Plex Mono,monospace" font-size="10.5" fill="#576266">billId + amount + memo</text>
+</g>
+<line x1="698" y1="62" x2="727" y2="62" stroke="#12574A" stroke-width="1.5" marker-end="url(#ah)"/>
+<g>
+  <rect x="738" y="30" width="142" height="64" rx="9" fill="#DBE7E1" stroke="#12574A33"/>
+  <text x="752" y="56" font-family="IBM Plex Mono,monospace" font-size="12.5" font-weight="600" fill="#0C3F35">Customer app</text>
+  <text x="752" y="76" font-family="IBM Plex Mono,monospace" font-size="10.5" fill="#12574A">reads shop name</text>
+</g>
+
+<text x="0" y="136" font-family="IBM Plex Mono,monospace" font-size="10" letter-spacing="2.2" fill="#576266">ON-CHAIN · QDAY AEVUM TESTNET (44005)</text>
+<g>
+  <rect x="0" y="150" width="196" height="64" rx="9" fill="#FBFAF7" stroke="#11181A22"/>
+  <text x="14" y="176" font-family="IBM Plex Mono,monospace" font-size="12.5" font-weight="600" fill="#11181A">Wallet</text>
+  <text x="14" y="196" font-family="IBM Plex Mono,monospace" font-size="10.5" fill="#576266">tQDAY gas · approval</text>
+</g>
+<line x1="200" y1="182" x2="229" y2="182" stroke="#12574A" stroke-width="1.5" marker-end="url(#ah)"/>
+<g>
+  <rect x="240" y="150" width="214" height="64" rx="9" fill="#11181A" stroke="#11181A"/>
+  <text x="254" y="176" font-family="IBM Plex Mono,monospace" font-size="12.5" font-weight="600" fill="#E7EDE9">ShopBillPay.sol</text>
+  <text x="254" y="196" font-family="IBM Plex Mono,monospace" font-size="10.5" fill="#91A69D">sig + deadline + nonce</text>
+</g>
+<line x1="458" y1="182" x2="487" y2="182" stroke="#12574A" stroke-width="1.5" marker-end="url(#ah)"/>
+<g>
+  <rect x="498" y="150" width="196" height="64" rx="9" fill="#DBE7E1" stroke="#12574A33"/>
+  <text x="512" y="176" font-family="IBM Plex Mono,monospace" font-size="12.5" font-weight="600" fill="#0C3F35">tUSD8 transferFrom</text>
+  <text x="512" y="196" font-family="IBM Plex Mono,monospace" font-size="10.5" fill="#12574A">exact amount, 6 dp</text>
+</g>
+<line x1="698" y1="182" x2="727" y2="182" stroke="#12574A" stroke-width="1.5" marker-end="url(#ah)"/>
+<g>
+  <rect x="738" y="150" width="142" height="64" rx="9" fill="#FBFAF7" stroke="#11181A22"/>
+  <text x="752" y="176" font-family="IBM Plex Mono,monospace" font-size="12.5" font-weight="600" fill="#11181A">BillPaid event</text>
+  <text x="752" y="196" font-family="IBM Plex Mono,monospace" font-size="10.5" fill="#576266">receipt source</text>
+</g>
+
+<text x="0" y="256" font-family="IBM Plex Mono,monospace" font-size="10" letter-spacing="2.2" fill="#576266">PROOF · VERIFIABLE WITHOUT OUR BACKEND</text>
+<g>
+  <rect x="0" y="270" width="196" height="64" rx="9" fill="#FBFAF7" stroke="#11181A22" stroke-dasharray="4 4"/>
+  <text x="14" y="296" font-family="IBM Plex Mono,monospace" font-size="12.5" font-weight="600" fill="#11181A">Explorer</text>
+  <text x="14" y="316" font-family="IBM Plex Mono,monospace" font-size="10.5" fill="#576266">tx hash · event log</text>
+</g>
+<line x1="200" y1="302" x2="229" y2="302" stroke="#12574A" stroke-width="1.5" marker-end="url(#ah)"/>
+<g>
+  <rect x="240" y="270" width="214" height="64" rx="9" fill="#FBFAF7" stroke="#11181A22" stroke-dasharray="4 4"/>
+  <text x="254" y="296" font-family="IBM Plex Mono,monospace" font-size="12.5" font-weight="600" fill="#11181A">verify.mjs &lt;txHash&gt;</text>
+  <text x="254" y="316" font-family="IBM Plex Mono,monospace" font-size="10.5" fill="#576266">reads chain only</text>
+</g>
+<line x1="458" y1="302" x2="487" y2="302" stroke="#12574A" stroke-width="1.5" marker-end="url(#ah)"/>
+<g>
+  <rect x="498" y="270" width="196" height="64" rx="9" fill="#FBFAF7" stroke="#11181A22" stroke-dasharray="4 4"/>
+  <text x="512" y="296" font-family="IBM Plex Mono,monospace" font-size="12.5" font-weight="600" fill="#11181A">Receipt page</text>
+  <text x="512" y="316" font-family="IBM Plex Mono,monospace" font-size="10.5" fill="#576266">static · cacheable</text>
+</g>
+<line x1="698" y1="302" x2="727" y2="302" stroke="#12574A" stroke-width="1.5" marker-end="url(#ah)"/>
+<g>
+  <rect x="738" y="270" width="142" height="64" rx="9" fill="#FBFAF7" stroke="#11181A22" stroke-dasharray="4 4"/>
+  <text x="752" y="296" font-family="IBM Plex Mono,monospace" font-size="12.5" font-weight="600" fill="#11181A">Judge check</text>
+  <text x="752" y="316" font-family="IBM Plex Mono,monospace" font-size="10.5" fill="#576266">independent</text>
+</g>
+</svg>
+      <figcaption>Solid = build window scope. Dashed = the verification path a judge can run alone. The shop only touches the first band; only the customer's wallet signs.</figcaption>
+    </figure>
+
+    <h3 class="sub">Stack, chosen for the judging criteria — not for fashion</h3>
+    <div class="stack">
+      <div class="node">
+        <h4>Client · one Vite + React app, two routes</h4>
+        <ul>
+          <li><code>/merchant</code> — compose and sign a bill, list today's bills, see paid status</li>
+          <li><code>/pay/:billId</code> — the customer's single screen: shop name, amount, memo, one button</li>
+          <li><code>/receipt/:txHash</code> — static-friendly receipt rendered from chain data</li>
+          <li>viem + wagmi for chain reads, writes and event decoding</li>
+          <li>RainbowKit only for the connect modal; custom Aevum chain object</li>
+          <li>Signing is EIP-712 via <code>signTypedData</code> — no contract call to create a bill</li>
+        </ul>
+      </div>
+      <div class="arrow">signs off-chain · no gas</div>
+      <div class="node chain">
+        <h4>QDay Aevum Testnet · chain 44005 · Solidity 0.8.24, evm_version = shanghai</h4>
+        <ul>
+          <li><code>ShopBillPay.sol</code> — verifies the merchant signature, moves tUSD8, emits the receipt</li>
+          <li><code>MerchantRegistry.sol</code> — address → display name, so the payee is a name, not a hex string</li>
+          <li>OpenZeppelin <code>SafeERC20</code>, <code>EIP712</code>, <code>ReentrancyGuard</code>, <code>Ownable2Step</code></li>
+          <li>Foundry for tests and the deploy script; no Hardhat needed</li>
+          <li>tUSD8 <code>0x456569838f1d43009A91ebA4263147Afd7233483</code>, 6 decimals</li>
+        </ul>
+      </div>
+      <div class="arrow">one transaction · emits BillPaid</div>
+      <div class="node">
+        <h4>Proof layer · deliberately dumb</h4>
+        <ul>
+          <li><code>verify.mjs &lt;txHash&gt;</code> — decodes the event, checks merchant + amount + billId, prints a verdict</li>
+          <li>Receipt page reads the same event; no database, no API key</li>
+          <li>Every receipt carries the explorer link and the exact commit that built the contract</li>
+          <li>Log queries chunked to &lt; 1,000 blocks to respect the RPC limit</li>
+          <li>Optional: a fixture file of past tx hashes to demo with if the network is slow</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="callout led"><b>Deliberate omissions</b><p>No subgraph, no IPFS, no ERC-4337 paymaster, no AI agent. Each is impressive and each can break live. They are named in the roadmap section instead, which is where a judge expects to find them.</p></div>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="s5">
+  <div class="sec-index">05</div>
+  <div class="sec-body">
+    <h2 class="sh" id="s5">The contract, specified before it is written</h2>
+    <p class="lede">Two contracts, one struct, one event, six named reverts. If the interface below is agreed on day one, the frontend and the contract can be built in parallel without a merge crisis.</p>
+
+    <pre><code><span class="c">// ShopBillPay.sol — the whole payment surface</span>
+<span class="k">struct</span> Bill {
+    <span class="k">address</span> merchant;      <span class="c">// who gets paid</span>
+    <span class="k">uint256</span> amount;        <span class="c">// tUSD8 units, 6 decimals</span>
+    <span class="k">bytes32</span> billId;        <span class="c">// shop's own reference, shown on the receipt</span>
+    <span class="k">uint64</span>  issuedAt;
+    <span class="k">uint64</span>  deadline;      <span class="c">// after this, the signature is dead</span>
+    <span class="k">uint256</span> nonce;         <span class="c">// per-merchant, blocks replay of one signature</span>
+    <span class="k">string</span>  memo;          <span class="c">// short label: "2 kg rice, 1 L oil"</span>
+}
+
+<span class="k">event</span> BillPaid(
+    <span class="k">bytes32</span> indexed billId,
+    <span class="k">address</span> indexed merchant,
+    <span class="k">address</span> indexed payer,
+    <span class="k">uint256</span> amount,
+    <span class="k">uint64</span>  paidAt,
+    <span class="k">bytes32</span> intentHash   <span class="c">// hash of the signed bill — ties receipt to intent</span>
+);
+
+<span class="k">function</span> pay(Bill calldata bill, <span class="k">bytes</span> calldata merchantSig) <span class="k">external</span>;
+
+<span class="c">// Six reverts, each one a demo screen</span>
+<span class="c">// BadSignature       the amount was edited after signing</span>
+<span class="c">// BillExpired        deadline passed</span>
+<span class="c">// BillAlreadyPaid    one bill, one payment, enforced by intentHash</span>
+<span class="c">// NonceUsed          a signature replayed against the same merchant</span>
+<span class="c">// UnknownMerchant    not in the registry — we cannot show a name</span>
+<span class="c">// FeeOnTransferToken plain tUSD8 only; rejects deflationary surprises</span></code></pre>
+
+    <h3 class="sub">Invariants the Foundry suite must hold</h3>
+    <ul class="plain">
+      <li>Sum of tUSD8 leaving the payer equals the signed amount exactly — asserted on balance deltas, not on return values.</li>
+      <li>The same <code>intentHash</code> can never be settled twice, from any caller, in any order.</li>
+      <li>A bill signed by merchant A cannot be paid to merchant B, even with an identical amount.</li>
+      <li>Any post-signature mutation of <code>amount</code>, <code>memo</code>, <code>merchant</code> or <code>deadline</code> reverts.</li>
+      <li>Payment after <code>deadline</code> reverts even if the customer's clock disagrees — chain time is the only clock.</li>
+      <li>Reentrancy via a hostile token cannot emit <code>BillPaid</code> twice.</li>
+    </ul>
+
+    <div class="callout"><b>Do not skip this</b><p>Write the <code>pay()</code> test for "already paid" <em>before</em> writing the UI for it. The tests are the demo script: what is proven in Foundry is exactly what gets clicked on stage.</p></div>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="s6">
+  <div class="sec-index">06</div>
+  <div class="sec-body">
+    <h2 class="sh" id="s6">The bill screen, designed as a contract with the customer</h2>
+    <p class="lede">The UX criterion is not about looking modern. It is about a stranger knowing, in three seconds, who they are paying, how much, and what happens if something goes wrong.</p>
+
+    <p>One screen, four facts, one button. No navigation, no settings, no logo soup:</p>
+    <div class="tbl-wrap">
+      <table>
+        <caption>The four facts above the fold, and what each one prevents</caption>
+        <thead><tr><th scope="col">Shown</th><th scope="col">Source of truth</th><th scope="col">The mistake it prevents</th></tr></thead>
+        <tbody>
+          <tr><td>Shop display name</td><td class="mono">MerchantRegistry</td><td>Paying a lookalike address pasted from a chat</td></tr>
+          <tr><td>Amount, formatted from 6 decimals</td><td class="mono">signed bill</td><td>Reading <code>4500000</code> as $4.5M or $4,500</td></tr>
+          <tr><td>Memo line</td><td class="mono">signed bill</td><td>Paying the wrong of two open bills</td></tr>
+          <tr><td>Deadline, in local time</td><td class="mono">signed bill</td><td>A failed transaction that <em>looked</em> valid</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="sub">Seven states, all of them drawn before coding</h3>
+    <ol class="steps">
+      <li><h4>Bill loaded</h4><p>The shop name and amount are rendered from the signed payload, verified locally against the merchant address. If local verification fails, we never offer the Pay button — this is tamper detection before the wallet ever opens.</p><span class="tagline"><span class="stamp ok">verified</span></span></li>
+      <li><h4>Wrong network</h4><p>Detect <code>chainId !== 44005</code> and offer one button that calls <code>wallet_switchEthereumChain</code>, with an add-chain fallback. No dead end, no error text the customer has to interpret.</p></li>
+      <li><h4>Waiting for wallet</h4><p>The button becomes non-interactive and says what it is waiting for. Guard against double-submit before the signature returns.</p></li>
+      <li><h4>Rejected by user</h4><p>An intentional, calm state — not an error. "You cancelled. The bill is still open until 14:32." Nothing red, no stack trace.</p></li>
+      <li><h4>Submitted, confirming</h4><p>Show the hash immediately with an explorer link, then poll the receipt. A progress indicator with real elapsed time, and a "still waiting?" path after 45 seconds that keeps polling instead of failing.</p></li>
+      <li><h4>Confirmed</h4><p>Only now the receipt. Three-way match table, explorer link, and a copyable verification command. This is the screen the judges photograph.</p><span class="tagline"><span class="stamp ok">paid · proven</span></span></li>
+      <li><h4>Reverted, with a named reason</h4><p>Decode the custom error and map it to plain language: "This bill was already paid at 13:04 — here is that payment." Link to the earlier receipt instead of showing a failure.</p><span class="tagline"><span class="stamp bad">handled</span></span></li>
+    </ol>
+
+    <div class="callout"><b>Reset the demo habit</b><p>Rehearse the rejection and the already-paid case as often as the happy path. A judge who asks "show me what happens if I cancel" and gets a composed answer has just handed over most of the demo and UX points.</p></div>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="s7">
+  <div class="sec-index">07</div>
+  <div class="sec-body">
+    <h2 class="sh" id="s7">Build schedule: 16 Nov – 11 Dec</h2>
+    <p class="lede">Seventeen working days at a calm pace, with a hard internal freeze on 9 December so the last two days are submission, not debugging. Every phase ends with something a judge could already score.</p>
+
+    <ol class="steps">
+      <li>
+        <h4>Phase 0 — Ground truth</h4>
+        <p>Run the official starter kit unchanged. Confirm wallet connection, faucet claim, and one trivial tUSD8 transfer on Aevum. Record the chain ID, RPC behaviour, gas cost of a transfer, and the actual faucet amounts in a notes file. This is the phase that prevents a week of phantom bugs later.</p>
+        <span class="when">16–17 Nov · 2 days</span>
+        <span class="tagline"><span class="stamp ok">exit: one transfer confirmed on explorer</span></span>
+      </li>
+      <li>
+        <h4>Phase 1 — Contract and its tests</h4>
+        <p>Write <code>ShopBillPay.sol</code> and <code>MerchantRegistry.sol</code> against the interface above. Full Foundry suite: happy path, tampered amount, wrong merchant, expired, already paid, replayed nonce, hostile token. Set <code>evm_version = "shanghai"</code> from the first commit.</p>
+        <span class="when">18–22 Nov · 5 days</span>
+        <span class="tagline"><span class="stamp ok">exit: 100% of invariants green</span></span>
+      </li>
+      <li>
+        <h4>Phase 2 — Deploy and prove on testnet</h4>
+        <p>Deploy via a Foundry script over HTTPS RPC. Verify or otherwise publish source at the exact commit. Run one real payment from a second wallet, then paste the tx hash into the <code>verify.mjs</code> skeleton. Make the proof path work before the UI exists — if the chain side cannot be proven, there is no project.</p>
+        <span class="when">23–25 Nov · 3 days</span>
+        <span class="tagline"><span class="stamp ok">exit: verify.mjs prints PAID for a real tx</span></span>
+      </li>
+      <li>
+        <h4>Phase 3 — The three screens</h4>
+        <p>Merchant bill composer with signing, the customer pay screen, the receipt. All seven states implemented, including the two nobody tests. Mobile-first: the customer is on a phone, the shop is on a laptop.</p>
+        <span class="when">26 Nov – 3 Dec · 8 days</span>
+        <span class="tagline"><span class="stamp ok">exit: full journey works on a phone browser</span></span>
+      </li>
+      <li>
+        <h4>Phase 4 — Adversarial pass</h4>
+        <p>Break it on purpose: wrong network, empty balance, rejected signature, edited amount, expired bill, double payment, 1,000-block log chunking, slow block. Each one gets a screenshot and a README line. This phase is where points 14 and 15 of the scorecard are actually earned.</p>
+        <span class="when">4–6 Dec · 3 days</span>
+        <span class="tagline"><span class="stamp warn">exit: every failure has a designed screen</span></span>
+      </li>
+      <li>
+        <h4>Phase 5 — Documentation and video</h4>
+        <p>README that a stranger can run end to end, a five-minute video recorded in one take, and a proof sheet listing deployed addresses, tx hashes, and the matching commit. Write the README for the judge who has eight minutes, and put the verification command in the first screen of it.</p>
+        <span class="when">7–9 Dec · 3 days</span>
+        <span class="tagline"><span class="stamp ok">exit: a teammate who did not code it can run it</span></span>
+      </li>
+      <li>
+        <h4>Phase 6 — Submit early, then improve</h4>
+        <p>Submit on 9–10 December, not the 11th. The portal gets slow at the close, and a submitted project can still be improved — an unsubmitted one cannot. If the top five call comes, the same demo runs live on 15 December.</p>
+        <span class="when">9–11 Dec · buffer</span>
+        <span class="tagline"><span class="stamp ok">exit: submission confirmation screenshot saved</span></span>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="s8">
+  <div class="sec-index">08</div>
+  <div class="sec-body">
+    <h2 class="sh" id="s8">Division of work, and the demo script</h2>
+    <p class="lede">Two people, one integration point per day, no overlapping files. The split follows what each person is actually good at, and both can explain the whole flow — the guide explicitly rewards a team that can present.</p>
+
+    <div class="split">
+      <div class="who">
+        <h4>Kumail · contracts and chain</h4>
+        <p class="role">Owns the proof</p>
+        <ul>
+          <li>Both contracts, all Foundry tests, deploy script</li>
+          <li>Wallet, faucet, RPC quirks, gas measurements</li>
+          <li><code>verify.mjs</code> and the three-way match logic</li>
+          <li>Explorer evidence: addresses, hashes, commit pinning</li>
+          <li>Reviews every place a private key could leak</li>
+        </ul>
+      </div>
+      <div class="who">
+        <h4>Mary · product and presentation</h4>
+        <p class="role">Owns the clarity</p>
+        <ul>
+          <li>Merchant and pay screens, all seven states</li>
+          <li>Copy in plain language, no web3 jargon on screen</li>
+          <li>README, architecture write-up, threat model section</li>
+          <li>Demo storyboard and the five-minute video take</li>
+          <li>Checks the work against the scorecard weekly</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="callout led"><b>One meeting rule</b><p>At the end of each day, the person who did not build the thing has to explain it out loud in under a minute. If either person cannot, the feature is not finished — regardless of whether it works.</p></div>
+
+    <h3 class="sub">The demo, minute by minute</h3>
+    <ol class="steps">
+      <li><h4>0:00 — The problem, in one sentence</h4><p>A shop shows a bill; the customer should be able to prove later exactly who they paid and how much. No slides. Then straight to the laptop.</p></li>
+      <li><h4>0:30 — Merchant signs a bill</h4><p>Shop enters "2 kg rice, 1 L oil — 12.50 tUSD8", clicks Sign. Point out that no transaction happened and the shop paid no gas. The QR appears.</p></li>
+      <li><h4>1:00 — Customer scans and pays</h4><p>Phone scans the QR. The screen shows the shop name from the registry, the amount, the memo, the deadline. One Pay button, one wallet approval.</p></li>
+      <li><h4>2:00 — Wait, then receipt</h4><p>The pending state with a live hash. Then confirmation, and the three-way match table. Open the explorer in a second tab and let the judge see the same event.</p></li>
+      <li><h4>3:00 — The tamper attempt</h4><p>Change the amount in the URL to 1.00 and press Pay. The app refuses before the wallet even opens. This is the moment that separates this build from every other.</p></li>
+      <li><h4>3:40 — The double payment</h4><p>Press Pay on the same bill again. Reverted with <code>BillAlreadyPaid</code>, and the UI links to the earlier receipt rather than showing a failure.</p></li>
+      <li><h4>4:20 — Verify without us</h4><p>Run <code>node verify.mjs &lt;txHash&gt;</code> in a terminal. Show that it reads nothing but the public RPC and still prints the merchant, amount, and verdict.</p></li>
+      <li><h4>4:50 — Roadmap</h4><p>One line: registry of verified shops, then session-key budgets for staff, then mainnet. Stop talking.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="s9">
+  <div class="sec-index">09</div>
+  <div class="sec-body">
+    <h2 class="sh" id="s9">Repository layout</h2>
+    <p class="lede">A judge opens the README, then the <code>evidence/</code> folder, then the contracts. Nothing should be more than two clicks from a proof.</p>
+
+    <div class="tree"><span class="d">dukaan-pay/</span>
+├── <span class="f">README.md</span>            <span class="n">problem · run steps · addresses · limits · roadmap</span>
+├── <span class="d">contracts/</span>          <span class="n">Foundry project</span>
+│   ├── <span class="f">src/ShopBillPay.sol</span>
+│   ├── <span class="f">src/MerchantRegistry.sol</span>
+│   ├── <span class="f">test/ShopBillPay.t.sol</span>   <span class="n">the six invariants</span>
+│   ├── <span class="f">script/Deploy.s.sol</span>
+│   └── <span class="f">foundry.toml</span>          <span class="n">evm_version = "shanghai"</span>
+├── <span class="d">web/</span>                 <span class="n">Vite + React + viem + wagmi</span>
+│   ├── <span class="f">src/chains/aevum.ts</span>     <span class="n">chain 44005, HTTPS RPC</span>
+│   ├── <span class="f">src/screens/Pay.tsx</span>     <span class="n">the seven states</span>
+│   ├── <span class="f">src/screens/Receipt.tsx</span>
+│   └── <span class="f">src/lib/bill.ts</span>         <span class="n">EIP-712 types, 6-dp formatting</span>
+├── <span class="d">verify/</span>
+│   └── <span class="f">verify.mjs</span>           <span class="n">zero-dependency chain reader</span>
+├── <span class="d">evidence/</span>
+│   ├── <span class="f">contracts.md</span>         <span class="n">addresses + explorer links</span>
+│   ├── <span class="f">transactions.md</span>      <span class="n">hash · what it proves · state change</span>
+│   ├── <span class="f">screenshots/</span>         <span class="n">all seven states</span>
+│   └── <span class="f">commit.txt</span>           <span class="n">exact commit matching deployed source</span>
+├── <span class="d">docs/</span>
+│   ├── <span class="f">architecture.md</span>
+│   ├── <span class="f">threat-model.md</span>
+│   └── <span class="f">decisions.md</span>         <span class="n">what we skipped and why</span>
+└── <span class="f">.env.example</span>          <span class="n">names only, never values</span></div>
+
+    <div class="callout"><b>Non-negotiables</b><p>No <code>.env</code>, no keystore, no seed phrase, and no hardcoded private key in history — one throwaway test wallet, exported only via environment variables. Add the git ignore rules before the first commit, not after the first accident.</p></div>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="s10">
+  <div class="sec-index">10</div>
+  <div class="sec-body">
+    <h2 class="sh" id="s10">Risks that could sink the submission, and the counter</h2>
+    <p class="lede">The failure modes below are the ones that actually end hackathon projects: not a missing feature, but a broken deploy on the last day or a demo that needs the network to behave.</p>
+
+    <div class="tbl-wrap">
+      <table>
+        <caption>Risk register</caption>
+        <thead><tr><th scope="col">Risk</th><th scope="col">How it shows up</th><th scope="col">Counter, decided now</th></tr></thead>
+        <tbody>
+          <tr><td>Invalid opcode on deploy</td><td>Compiler emits Cancun bytecode; Aevum rejects it without a helpful message</td><td>Pin <code>evm_version = "shanghai"</code> in <code>foundry.toml</code> in the first commit; deploy a trivial contract in Phase 0 to confirm</td></tr>
+          <tr><td>Faucet cooldown</td><td>No gas during the recording, 24 hours before the deadline</td><td>Three throwaway wallets funded in Phase 0; keep a reserve address with tQDAY and never spend it during testing</td></tr>
+          <tr><td>RPC rate limits or 1,000-block log cap</td><td>Receipt history returns empty and looks like data loss</td><td>Read the specific event by tx hash rather than scanning logs; chunk any history query; cache the last good receipt</td></tr>
+          <tr><td>Explorer verification broken</td><td>Judges cannot match source to bytecode</td><td>Publish the exact commit hash plus flattened source in <code>evidence/</code>; state plainly in the README that verification is manual and show where</td></tr>
+          <tr><td>Live network slowness in the video</td><td>Dead air while a block is mined</td><td>Record with a real transaction but keep a saved receipt page and a second pre-made tx as fallback; never fake the pending state</td></tr>
+          <tr><td>Scope creep</td><td>A week disappears into an AI agent or account abstraction</td><td>Pillars are frozen. Anything new goes into <code>docs/decisions.md</code> as future work and never into the build branch</td></tr>
+          <tr><td>Key leakage</td><td>A private key in a commit or a screenshot filename</td><td>Environment variables only, throwaway wallet, git history checked with a search before submission</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout"><b>The one that matters most</b><p>Faucet and gas. A payment demo that cannot transact is a slide deck. Fund three wallets on day one and treat the third as untouchable until the video is recorded.</p></div>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="s11">
+  <div class="sec-index">11</div>
+  <div class="sec-body">
+    <h2 class="sh" id="s11">Definition of done, per criterion</h2>
+    <p class="lede">Self-score against the published rubric before submitting, and answer each line with an artefact rather than an opinion. If a line has no artefact, it is not done.</p>
+
+    <div class="dod">
+      <h4>Pre-submission gate — every line needs a link</h4>
+      <ol>
+        <li><strong>Innovation (20).</strong> README shows the signed-bill mechanism with a diagram, and the video shows a tampered amount being refused.</li>
+        <li><strong>Technical quality (15).</strong> Foundry suite green with the six invariants named in the test file; <code>evm_version</code> visible; retry and idempotency handled in client code.</li>
+        <li><strong>Safety and trust (15).</strong> Deadline, nonce, replay protection, named reverts, three-way receipt match, revocation story for future session keys, and a threat-model page.</li>
+        <li><strong>User experience (15).</strong> Seven states implemented, mobile-tested, no raw error text, a single primary action per screen.</li>
+        <li><strong>Real-world utility (15).</strong> One page on the shop segment, the gas asymmetry, and the three-step path to mainnet — no invented market numbers.</li>
+        <li><strong>Demo (10).</strong> Five-minute unedited video, live testnet transaction, explorer opened on camera, one failure case shown deliberately.</li>
+        <li><strong>Documentation (10).</strong> README runnable in under ten minutes by someone who has never seen it, with env-var names, addresses, limits and roadmap.</li>
+        <li><strong>Hygiene.</strong> Repo opens logged out, no secrets in history, <code>.env.example</code> present, licences and credits for adapted starter-kit code noted.</li>
+      </ol>
+    </div>
+
+    <h3 class="sub">What goes in the submission text itself</h3>
+    <ul class="plain">
+      <li>A one-sentence pitch, then the deployed contract address with its explorer link — before any prose about the architecture.</li>
+      <li>Three transaction hashes: a successful payment, a refused tampered payment, and a refused double payment. Each with one line on what state it changed.</li>
+      <li>The exact commit hash that produced the deployed bytecode.</li>
+      <li>The verification command, copy-pasteable, and one sentence saying it needs no access to our app.</li>
+      <li>Known limits stated plainly — testnet only, single-currency, no fiat off-ramp. Stated limits read as competence; hidden ones read as gaps.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="s12">
+  <div class="sec-index">12</div>
+  <div class="sec-body">
+    <h2 class="sh" id="s12">The first 48 hours</h2>
+    <p class="lede">Everything above depends on one thing going right early: proving that a tUSD8 payment on Aevum actually settles from a wallet we control. Do that before writing a line of product code.</p>
+
+    <ol class="steps">
+      <li><h4>Create three throwaway wallets and record the addresses</h4><p>Label them merchant, customer, reserve. Store nothing but addresses in the repo notes; keys stay in a password manager and an environment file outside the project.</p><span class="when">Day 1 · 30 minutes</span></li>
+      <li><h4>Add Aevum to each wallet and claim from the faucet</h4><p>Chain 44005, RPC <code>https://rpc-test.qday.info</code>, explorer <code>explorer-test.qday.info</code>. Note the real amounts received and the real cooldown, instead of trusting either document.</p><span class="when">Day 1 · 45 minutes</span></li>
+      <li><h4>Run the official starter kit unchanged</h4><p>Get its example payment through on Aevum first. Document every adaptation in <code>docs/decisions.md</code> from this moment, with credits.</p><span class="when">Day 1–2</span></li>
+      <li><h4>Deploy an empty contract to prove the toolchain</h4><p>If a contract with one function deploys and verifies at Shanghai, the compiler and RPC path are settled. Everything after this is application logic.</p><span class="when">Day 2 · 1 hour</span></li>
+      <li><h4>Send one tUSD8 transfer by hand and screenshot the explorer</h4><p>This is the first piece of evidence in <code>evidence/transactions.md</code>, and the proof that the whole plan rests on something real.</p><span class="when">Day 2 · 20 minutes</span></li>
+    </ol>
+
+    <div class="callout led"><b>Go / no-go</b><p>If step 5 has not happened by the end of day two, stop and fix the environment — do not start the contract. A week of Solidity built on an unverified network path is the single most common way this kind of project dies.</p></div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <p><strong>Dukaan Pay</strong> — implementation plan for Aevum Builder Challenge #1. Prepared for Kumail and Mary, 24 November 2026.</p>
+  <p>All technical details here reflect the challenge documentation as published: build window 16 November – 11 December 2026, submission close 11 December 08:00 UTC / 16:00 HKT, judging 12–14 December, top-five live presentations 15 December 06:00 UTC / 14:00 HKT. Test tokens only; no funds are at risk and no tokens are promised beyond the published prizes.</p>
+  <h4>Primary references</h4>
+  <ul class="srclist">
+    <li>Aevum Builder Challenge #1 Starter Guide V2 — tracks, faucet, submission requirements, judging weights, suggested tooling.</li>
+    <li>Challenge page — https://dorahacks.io/hackathon/qday/detail</li>
+    <li>Official starter kit — https://github.com/qday-io/aevum-starter-kit</li>
+    <li>Aevum testnet explorer — https://explorer-test.qday.info/</li>
+    <li>tUSD8 ERC-20, 6 decimals — 0x456569838f1d43009A91ebA4263147Afd7233483</li>
+    <li>Network: chain ID 44005 (0xABE5), RPC https://rpc-test.qday.info, gas token tQDAY</li>
+  </ul>
+  <p style="margin-top:1rem">Print to PDF for a paper copy; the layout is set for A4.</p>
+</footer>
+
+</div>
+</body>
+</html>

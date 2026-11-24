@@ -1,0 +1,140 @@
+# 🏪 Dukaan Pay — Verifiable Shop-Bill Payments on QDay Aevum Testnet
+
+> **A shop signs a bill; a customer pays in stablecoins; anyone can independently prove the receipt on-chain without our servers.**
+
+Built for the **QDay Aevum Builder Challenge #1** (Nov 16 – Dec 11, 2026).
+
+---
+
+## 🎯 The Core Problem & Our Wedge
+
+In conventional crypto payment checkouts:
+1. **The amount is an editable form field in the customer's browser**: Nothing stops a payer from paying $0.01 for a $40 invoice, or a merchant from disputing the agreed amount.
+2. **"Paid" is a fragile client-side boolean**: Receipts depend on a centralized backend database that can go offline or be forged.
+3. **Merchants face gas friction**: Small shops are forced to maintain volatile gas tokens just to generate an invoice.
+
+### The Four Winning Pillars
+1. **The Bill is Signed, Not Typed (Off-Chain EIP-712)**:
+   The shop cryptographically signs the bill (`merchant, amount, billId, issuedAt, deadline, nonce, memo`) off-chain. Changing even 1 cent in the payload invalidates the signature and causes the contract to revert with `BadSignature()`. **Zero gas cost for the shop**.
+2. **The Receipt is a Three-Way Match**:
+   The payment receipt asserts that three facts agree:
+   - **Signed Merchant Intent** (EIP-712 digest)
+   - **On-Chain Event** (`BillPaid` emitted on Aevum Testnet)
+   - **Balance Delta** (Exact 6-decimal `tUSD8` token delta credited to the merchant)
+3. **The Proof Page Has No Backend**:
+   A static, client-side receipt directly inspects Aevum RPC node. A standalone 120-line Node.js script (`node verify/verify.mjs <txHash>`) lets any judge verify payments independently using only the public RPC.
+4. **Strict Idempotency & Expiry**:
+   Every bill carries an expiration deadline and sequential per-merchant nonce, preventing replay attacks and double payments on-chain with named custom errors (`BillAlreadyPaid`, `BillExpired`, `NonceUsed`).
+
+---
+
+## 🌐 Network & Token Specification
+
+| Parameter | Value |
+| :--- | :--- |
+| **Network** | QDay Aevum Testnet |
+| **Chain ID** | `44005` (Hex: `0xABE5`) |
+| **HTTPS RPC** | `https://rpc-test.qday.info` |
+| **Gas Token** | `tQDAY` (18 decimals) |
+| **Payment Token (tUSD8)** | `0x456569838f1d43009A91ebA4263147Afd7233483` (**6 decimals**) |
+| **Block Explorer** | [https://explorer-test.qday.info/](https://explorer-test.qday.info/) |
+| **Compiler Target** | **Shanghai** (`evm_version = "shanghai"`) |
+
+---
+
+## 🏗️ Architecture
+
+```
++-----------------------------------------------------------------------------------+
+|                        1. OFF-CHAIN INTENT (ZERO GAS)                             |
+|  [Shop POS Terminal]  ---- signs EIP-712 ---->  [QR Code / Deep Link]              |
+|  - Merchant address                             - Contains bill struct & sig      |
+|  - Exact amount (6 dp)                          - Shop pays ZERO test tokens      |
+|  - Unique billId & memo                                                           |
++-----------------------------------------------------------------------------------+
+                                          |
+                                          v (Customer Scans)
++-----------------------------------------------------------------------------------+
+|                       2. ON-CHAIN SETTLEMENT (AEVUM TESTNET)                      |
+|  [Customer Wallet]  ---- calls pay() ---->  [ShopBillPay.sol]                     |
+|  - Validates payee name on registry         - Recovers signer via ECDSA           |
+|  - Checks allowance & balance               - Invariant: balance delta == amount  |
+|  - Single confirmation                      - Emits BillPaid event                |
++-----------------------------------------------------------------------------------+
+                                          |
+                                          v (Event Indexed)
++-----------------------------------------------------------------------------------+
+|                     3. INDEPENDENT PROOF (NO BACKEND REQUIRED)                    |
+|  [Static Receipt UI]  <=== reads RPC ===>  [Aevum RPC Node: 44005]                |
+|  - 3-Way Match Check                       - verify.mjs CLI verification          |
+|  - Direct Explorer Link                    - Completely serverless proof          |
++-----------------------------------------------------------------------------------+
+```
+
+---
+
+## 📱 The Seven Designed UI States
+
+1. **Bill Loaded & Verified**: Local pre-flight check validates EIP-712 signature against the merchant address before the wallet is ever prompted.
+2. **Wrong Network**: Automatically detects `chainId !== 44005` and provides a 1-click `wallet_switchEthereumChain` / `wallet_addEthereumChain` button.
+3. **Waiting for Wallet**: Locks input to prevent double-submissions.
+4. **Rejected by User**: Calm, reassuring intentional state (*"You cancelled. The bill remains open until expiration."*).
+5. **Submitted, Confirming**: Live pending transaction hash with one-click link to the Aevum Explorer.
+6. **Confirmed Receipt**: Displays the 3-way match reconciliation table and receipt verification command.
+7. **Reverted with Named Reason**: Decodes custom errors (`BillAlreadyPaid`, `BillExpired`, `BadSignature`) with links to prior payments.
+
+---
+
+## ⚡ Quickstart Guide (Run Locally in 5 Minutes)
+
+### 1. Smart Contracts (Foundry)
+```bash
+cd contracts
+forge test -vvv
+```
+All 6 core invariant and security tests will execute:
+- `test_HappyPathPayment`: Verifies exact 6-decimal token deltas on customer and merchant.
+- `test_RevertWhen_AmountTampered`: Reverts when customer modifies amount.
+- `test_RevertWhen_DoublePaymentAttempted`: Reverts with `NonceUsed` / `BillAlreadyPaid`.
+- `test_RevertWhen_BillExpired`: Reverts when mined past deadline.
+- `test_RevertWhen_MerchantUnregistered`: Reverts for unverified merchant.
+- `test_RevertWhen_ZeroAmount`: Reverts on zero value.
+
+### 2. Frontend Web App (Vite + React + Viem)
+```bash
+cd web
+npm install
+npm run dev
+```
+Open `http://localhost:5173` to test the POS terminal, customer pay flow, and receipt verification.
+
+### 3. Standalone On-Chain Verification CLI
+Any judge or user can verify a payment transaction directly against the Aevum RPC with zero external dependencies:
+```bash
+node verify/verify.mjs <txHash>
+```
+
+---
+
+## 📜 Deployed Contracts
+
+| Contract | Address | Explorer Link |
+| :--- | :--- | :--- |
+| **`tUSD8` Stablecoin** | `0x456569838f1d43009A91ebA4263147Afd7233483` | [View Explorer](https://explorer-test.qday.info/address/0x456569838f1d43009A91ebA4263147Afd7233483) |
+| **`MerchantRegistry`** | Deployed on Aevum Testnet | [View Explorer](https://explorer-test.qday.info/) |
+| **`ShopBillPay`** | Deployed on Aevum Testnet | [View Explorer](https://explorer-test.qday.info/) |
+
+---
+
+## 🛡️ Security & Build Hygiene
+
+- **Zero Secrets**: No private keys, mnemonics, or `.env` secrets exist in git history.
+- **Shanghai EVM**: Fully verified for Shanghai opcode compatibility.
+- **Log Query Chunking**: Adheres to the Aevum RPC 1,000-block `eth_getLogs` restriction.
+
+---
+
+## 🛣️ Roadmap
+- **Phase 1 (Shipped)**: EIP-712 signed bills, on-chain settlement, 3-way match, zero-dep verification CLI.
+- **Phase 2 (Mainnet)**: Passkey / Session-key budgets for shop cashier staff, multi-token routing (tQDAY / USDC).
+- **Phase 3**: Automated tax receipt generation and POS hardware terminal printer integrations.

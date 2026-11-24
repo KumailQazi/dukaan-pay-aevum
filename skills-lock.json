@@ -1,0 +1,145 @@
+{
+  "version": 2,
+  "skills": {
+    "develop-secure-contracts": {
+      "source": "OpenZeppelin/openzeppelin-skills",
+      "commit": "f82d2d95880076cac83b8d3ee1bfe48defec0aff",
+      "sourceType": "github",
+      "skillPath": "skills/develop-secure-contracts/SKILL.md",
+      "computedHash": "9ef589f59b2c7f8ddc3d1173e2e3301ca45525503d428a5853d461ea4959d270"
+    },
+    "migrate-defender-to-cre": {
+      "source": "OpenZeppelin/openzeppelin-skills",
+      "commit": "f82d2d95880076cac83b8d3ee1bfe48defec0aff",
+      "sourceType": "github",
+      "skillPath": "skills/migrate-defender-to-cre/SKILL.md",
+      "computedHash": "0f20dc537140dba6e2df673bb460a728f118543c04c7551dea13069fea0832ef"
+    },
+    "review-sui-contracts": {
+      "source": "OpenZeppelin/openzeppelin-skills",
+      "commit": "f82d2d95880076cac83b8d3ee1bfe48defec0aff",
+      "sourceType": "github",
+      "skillPath": "skills/review-sui-contracts/SKILL.md",
+      "computedHash": "626e6350dce472ab439c16b56c22275e5b295dfd41b80eb3e3f7de2e6a59c939"
+    },
+    "setup-cairo-contracts": {
+      "source": "OpenZeppelin/openzeppelin-skills",
+      "commit": "f82d2d95880076cac83b8d3ee1bfe48defec0aff",
+      "sourceType": "github",
+      "skillPath": "skills/setup-cairo-contracts/SKILL.md",
+      "computedHash": "d9f91dd5e0f4e61b6ceb4548e7a2c662223989379386e59b9400cbcda3c9c37e"
+    },
+    "setup-solidity-contracts": {
+      "source": "OpenZeppelin/openzeppelin-skills",
+      "commit": "f82d2d95880076cac83b8d3ee1bfe48defec0aff",
+      "sourceType": "github",
+      "skillPath": "skills/setup-solidity-contracts/SKILL.md",
+      "computedHash": "6a27b146169cd86aa35002358020a28b5b0fcc59c9fc48dfe8e0f72e10b8bd2b"
+    },
+    "setup-stellar-contracts": {
+      "source": "OpenZeppelin/openzeppelin-skills",
+      "commit": "f82d2d95880076cac83b8d3ee1bfe48defec0aff",
+      "sourceType": "github",
+      "skillPath": "skills/setup-stellar-contracts/SKILL.md",
+      "computedHash": "07c65793508f3820012c6ce22f64e0136923bcae5674cada7a25c1f654a368c0"
+    },
+    "setup-stylus-contracts": {
+      "source": "OpenZeppelin/openzeppelin-skills",
+      "commit": "f82d2d95880076cac83b8d3ee1bfe48defec0aff",
+      "sourceType": "github",
+      "skillPath": "skills/setup-stylus-contracts/SKILL.md",
+      "computedHash": "4a75cf270350789b35aaf1fe683e8cfeb4335ed9b0022d708dcd8f9d5848ccbf"
+    },
+    "setup-sui-contracts": {
+      "source": "OpenZeppelin/openzeppelin-skills",
+      "commit": "f82d2d95880076cac83b8d3ee1bfe48defec0aff",
+      "sourceType": "github",
+      "skillPath": "skills/setup-sui-contracts/SKILL.md",
+      "computedHash": "6691a7529a94cfe2cbdfa3503ff39c11eb28425138fe874f20cf91845fd85582"
+    },
+    "solidity-auditor": {
+      "source": "pashov/skills",
+      "commit": "eacfc09b365d2697b83355909d0300607e596ffc",
+      "sourceType": "github",
+      "skillPath": "solidity-auditor/SKILL.md",
+      "computedHash": "93432fbebf2cb3b362ede8770fd58dda4eb8f5428c111f97627634d868b55163"
+    },
+    "solidity-gas-optimization": {
+      "source": "pseudoyu/agent-skills",
+      "commit": "2364eaed43518e27ff84af71c21f11bac8a41594",
+      "sourceType": "github",
+      "skillPath": "skills/solidity-gas-optimization/SKILL.md",
+      "computedHash": "df675b37d066f3185fb16dfde280262dc92fddc86635a113fd81ee86a6f8d49f"
+    },
+    "solidity-security": {
+      "source": "wshobson/agents",
+      "commit": "34e50fee32114afd9475f25d81492712f08cb71c",
+      "sourceType": "github",
+      "skillPath": "plugins/blockchain-web3/skills/solidity-security/SKILL.md",
+      "computedHash": "38d17019e74718c467df0db165ee3b912b6513a9b6e3559747a0ee4275e16cc8"
+    },
+    "tailwind-design-system": {
+      "source": "wshobson/agents",
+      "commit": "34e50fee32114afd9475f25d81492712f08cb71c",
+      "sourceType": "github",
+      "skillPath": "plugins/frontend-mobile-development/skills/tailwind-design-system/SKILL.md",
+      "computedHash": "c807f0c9619e8c389879f55846c2e395956f1073ab6d01a93fbb30b340015ab1"
+    },
+    "upgrade-cairo-contracts": {
+      "source": "OpenZeppelin/openzeppelin-skills",
+      "commit": "f82d2d95880076cac83b8d3ee1bfe48defec0aff",
+      "sourceType": "github",
+      "skillPath": "skills/upgrade-cairo-contracts/SKILL.md",
+      "computedHash": "4f8c9d7a4b7ff9a27ab90d3717943e2701c531022b2006a1f33c3f504c14e3e7"
+    },
+    "upgrade-solidity-contracts": {
+      "source": "OpenZeppelin/openzeppelin-skills",
+      "commit": "f82d2d95880076cac83b8d3ee1bfe48defec0aff",
+      "sourceType": "github",
+      "skillPath": "skills/upgrade-solidity-contracts/SKILL.md",
+      "computedHash": "d3874ddd1a9f74fa0749eb43f0a8aa3cd6b7b0ca89ebec96f71878ad403b6189"
+    },
+    "upgrade-stellar-contracts": {
+      "source": "OpenZeppelin/openzeppelin-skills",
+      "commit": "f82d2d95880076cac83b8d3ee1bfe48defec0aff",
+      "sourceType": "github",
+      "skillPath": "skills/upgrade-stellar-contracts/SKILL.md",
+      "computedHash": "71cebaec1a3fe3465b42a7ace8099cc5e9d130a1ec0b0371ea897db81363892b"
+    },
+    "upgrade-stylus-contracts": {
+      "source": "OpenZeppelin/openzeppelin-skills",
+      "commit": "f82d2d95880076cac83b8d3ee1bfe48defec0aff",
+      "sourceType": "github",
+      "skillPath": "skills/upgrade-stylus-contracts/SKILL.md",
+      "computedHash": "94e994e6b21b06d0cae320fe559f052ecb2e7f48c7a50831f9fbdebcb6c9a46d"
+    },
+    "viem": {
+      "source": "0xSardius/onchain-typescript-skills",
+      "commit": "098575e6c3c2f918b5cca41d8d734d6dcd76485b",
+      "sourceType": "github",
+      "skillPath": "skills/viem/SKILL.md",
+      "computedHash": "58a81ca5d1f78eec0e2109fc7e142fa73d1d30120b3946c8c149d5701e8d2819"
+    },
+    "viem-integration": {
+      "source": "Uniswap/uniswap-ai",
+      "commit": "989dbafd07009769826f8692fe09b2cb2f686a24",
+      "sourceType": "github",
+      "skillPath": "packages/plugins/uniswap-viem/skills/viem-integration/SKILL.md",
+      "computedHash": "f5a5d385efd39af11b611bfc41bdea2a2191460529d2855cc078e2867c84f4e8"
+    },
+    "wagmi": {
+      "source": "0xSardius/onchain-typescript-skills",
+      "commit": "098575e6c3c2f918b5cca41d8d734d6dcd76485b",
+      "sourceType": "github",
+      "skillPath": "skills/wagmi/SKILL.md",
+      "computedHash": "6a7f8c77bd2ad5d1c1c005dac3bc4df3d06b2803b8199985b182b1b7a5dd6853"
+    },
+    "web3-testing": {
+      "source": "wshobson/agents",
+      "commit": "34e50fee32114afd9475f25d81492712f08cb71c",
+      "sourceType": "github",
+      "skillPath": "plugins/blockchain-web3/skills/web3-testing/SKILL.md",
+      "computedHash": "6e2b5e6e75deb18d0455e981f02d5d20eabccc15cd5435119dd791acfeeacf62"
+    }
+  }
+}
