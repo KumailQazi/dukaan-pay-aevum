@@ -1,11 +1,22 @@
 import { defineChain } from 'viem';
 
+export const RPC_URL: string =
+  import.meta.env.VITE_RPC_URL || 'https://rpc-test.qday.info';
+
+export const TUSD8_CONTRACT_ADDRESS = (import.meta.env.VITE_TUSD8_ADDRESS ||
+  '0x456569838f1d43009A91ebA4263147Afd7233483') as `0x${string}`;
+
+export const IS_LOCAL_ANVIL: boolean =
+  import.meta.env.VITE_LOCAL_MODE === 'true' ||
+  RPC_URL.includes('127.0.0.1') ||
+  RPC_URL.includes('localhost');
+
 /**
- * Official QDay Aevum Testnet Chain Definition
+ * QDay Aevum Chain Definition (supports both public Testnet and Local Anvil 44005)
  */
 export const aevumTestnet = defineChain({
   id: 44005,
-  name: 'QDay Aevum Testnet',
+  name: IS_LOCAL_ANVIL ? 'Local Anvil (Aevum 44005)' : 'QDay Aevum Testnet',
   nativeCurrency: {
     decimals: 18,
     name: 'tQDAY',
@@ -13,10 +24,10 @@ export const aevumTestnet = defineChain({
   },
   rpcUrls: {
     default: {
-      http: ['https://rpc-test.qday.info'],
+      http: [RPC_URL],
     },
     public: {
-      http: ['https://rpc-test.qday.info'],
+      http: [RPC_URL],
     },
   },
   blockExplorers: {
@@ -26,9 +37,8 @@ export const aevumTestnet = defineChain({
     },
   },
   contracts: {
-    // Official testnet tUSD8 stablecoin
     tUSD8: {
-      address: '0x456569838f1d43009A91ebA4263147Afd7233483',
+      address: TUSD8_CONTRACT_ADDRESS,
     },
   },
   testnet: true,

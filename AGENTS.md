@@ -28,3 +28,7 @@ This repository contains the end-to-end verified small-shop payment solution bui
 - `wagmi`: Wagmi React hooks for wallet connection and contract interactions.
 - `web3-testing`: Automated testing patterns for EVM decentralized applications.
 - `tailwind-design-system`: Clean, accessible responsive frontend design.
+- `documentation-and-adrs`: Capturing architectural decisions (ADRs), trade-offs, and detecting documentation drift.
+- `design-doc-mermaid`: Generating validated Mermaid sequence, state, and architecture diagrams.
+- `architecture-blueprint-generator`: Comprehensive stack, layer, and component analysis blueprints.
+- `documentation-writer`: Diátaxis-guided clarity for tutorials, how-tos, references, and explanations.

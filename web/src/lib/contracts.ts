@@ -1,9 +1,8 @@
 import { type Address, createPublicClient, http } from 'viem';
-import { aevumTestnet } from '../chains/aevum';
+import { aevumTestnet, RPC_URL, TUSD8_CONTRACT_ADDRESS } from '../chains/aevum';
 
-export const TUSD8_ADDRESS: Address = '0x456569838f1d43009A91ebA4263147Afd7233483';
+export const TUSD8_ADDRESS: Address = TUSD8_CONTRACT_ADDRESS;
 
-// Can be loaded from env or default
 export const SHOP_BILL_PAY_ADDRESS: Address =
   (import.meta.env.VITE_SHOP_BILL_PAY_ADDRESS as Address) ||
   '0x0000000000000000000000000000000000000000';
@@ -14,7 +13,7 @@ export const MERCHANT_REGISTRY_ADDRESS: Address =
 
 export const publicClient = createPublicClient({
   chain: aevumTestnet,
-  transport: http('https://rpc-test.qday.info'),
+  transport: http(RPC_URL),
 });
 
 export const ERC20_ABI = [

@@ -7,7 +7,35 @@ import { type Hex } from 'viem';
 import { CreditCard, Store, ShieldCheck, Terminal } from 'lucide-react';
 
 export const App: React.FC = () => {
+  const getInitialBillFromUrl = (): { bill: BillStruct; sig: Hex; shopName: string | null } | null => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const raw = new URLSearchParams(window.location.search).get('pay');
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed?.bill || !parsed?.sig) return null;
+      return {
+        bill: {
+          merchant: parsed.bill.merchant,
+          amount: BigInt(parsed.bill.amount),
+          billId: parsed.bill.billId,
+          issuedAt: BigInt(parsed.bill.issuedAt),
+          deadline: BigInt(parsed.bill.deadline),
+          nonce: BigInt(parsed.bill.nonce),
+          memo: parsed.bill.memo,
+        },
+        sig: parsed.sig as Hex,
+        shopName: parsed.shopName || null,
+      };
+    } catch {
+      return null;
+    }
+  };
+
+  const initialUrlBill = getInitialBillFromUrl();
+
   const getInitialTab = () => {
+    if (initialUrlBill) return 'pay';
     if (typeof window !== 'undefined') {
       const param = new URLSearchParams(window.location.search).get('tab');
       if (param === 'merchant' || param === 'verify' || param === 'pay') {
@@ -18,13 +46,28 @@ export const App: React.FC = () => {
   };
 
   const [activeTab, setActiveTab] = useState<'pay' | 'merchant' | 'verify'>(getInitialTab());
-  const [activeBill, setActiveBill] = useState<BillStruct | null>(null);
-  const [activeSig, setActiveSig] = useState<Hex | null>(null);
+  const [activeBill, setActiveBill] = useState<BillStruct | null>(initialUrlBill?.bill || null);
+  const [activeSig, setActiveSig] = useState<Hex | null>(initialUrlBill?.sig || null);
+  const [activeShopName, setActiveShopName] = useState<string | null>(initialUrlBill?.shopName || null);
+  const [lastTxHash, setLastTxHash] = useState<Hex | null>(null);
+  const [lastTxSimulated, setLastTxSimulated] = useState<boolean>(false);
 
-  const handleBillCreated = (bill: BillStruct, sig: Hex) => {
+  const handleBillCreated = (bill: BillStruct, sig: Hex, shopName: string) => {
     setActiveBill(bill);
     setActiveSig(sig);
+    setActiveShopName(shopName);
     setActiveTab('pay'); // Switch to customer screen with generated bill
+  };
+
+  const handleTxSettled = (txHash: Hex, isSimulated: boolean) => {
+    setLastTxHash(txHash);
+    setLastTxSimulated(isSimulated);
+  };
+
+  const handleOpenVerify = (txHash: Hex) => {
+    setLastTxHash(txHash);
+    setLastTxSimulated(false);
+    setActiveTab('verify');
   };
 
   return (
@@ -84,12 +127,20 @@ export const App: React.FC = () => {
       {/* Main Container */}
       <main className="flex-1 max-w-4xl w-full mx-auto p-4 sm:p-6">
         {activeTab === 'pay' && (
-          <PayScreen initialBill={activeBill} initialSignature={activeSig} />
+          <PayScreen
+            initialBill={activeBill}
+            initialSignature={activeSig}
+            initialShopName={activeShopName}
+            onTxSettled={handleTxSettled}
+            onOpenVerify={handleOpenVerify}
+          />
         )}
         {activeTab === 'merchant' && (
           <MerchantScreen onBillCreated={handleBillCreated} />
         )}
-        {activeTab === 'verify' && <ReceiptScreen />}
+        {activeTab === 'verify' && (
+          <ReceiptScreen lastTxHash={lastTxHash} lastTxSimulated={lastTxSimulated} />
+        )}
       </main>
 
       {/* Footer */}

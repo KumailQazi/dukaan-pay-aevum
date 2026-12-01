@@ -4,6 +4,9 @@
 
 Built for the **QDay Aevum Builder Challenge #1** (Nov 16 – Dec 11, 2026).
 
+- **Demo Video (v2)**: [Watch on YouTube](https://youtu.be/SO_m4DVrK2k)
+- **Live Payment Proof**: [`0x6b386d030e433530e67224bb1f51ae186eec57fa732eec9bd321e3a1d4c60f17`](https://explorer-test.qday.info/tx/0x6b386d030e433530e67224bb1f51ae186eec57fa732eec9bd321e3a1d4c60f17) (Block `#4184566`, `$2.00 tUSD8`)
+
 ---
 
 ## 🎯 The Core Problem & Our Wedge
@@ -71,6 +74,11 @@ In conventional crypto payment checkouts:
 +-----------------------------------------------------------------------------------+
 ```
 
+### Architecture & Security Documentation
+- [System Architecture](docs/architecture.md): Three-band data flow and on-chain invariants (`ShopBillPay.sol` + `MerchantRegistry.sol`).
+- [Threat Model](docs/threat-model.md): Tampering, replay, fee-on-transfer, and payee-spoofing mitigations.
+- [Architecture Decisions](docs/decisions.md): Why EIP-712, 6-decimal integer math, and Shanghai EVM target were chosen.
+
 ---
 
 ## 📱 The Seven Designed UI States
@@ -100,29 +108,50 @@ All 6 core invariant and security tests will execute:
 - `test_RevertWhen_MerchantUnregistered`: Reverts for unverified merchant.
 - `test_RevertWhen_ZeroAmount`: Reverts on zero value.
 
-### 2. Frontend Web App (Vite + React + Viem)
+### 2. Frontend Setup & Configuration (Vite + React + Viem)
+Copy `.env.example` into `web/.env` and configure the live Aevum Testnet addresses:
+```bash
+cp .env.example web/.env
+```
+Set the following in `web/.env`:
+```env
+VITE_CHAIN_ID=44005
+VITE_RPC_URL=https://rpc-test.qday.info
+VITE_BLOCK_EXPLORER=https://explorer-test.qday.info/
+VITE_TUSD8_ADDRESS=0x456569838f1d43009A91ebA4263147Afd7233483
+VITE_MERCHANT_REGISTRY_ADDRESS=0xB3Ac490b043c468706CE67029C1d63640D085BCa
+VITE_SHOP_BILL_PAY_ADDRESS=0xB0da9c9A611E16FF10904C649bA6771277ca26A5
+VITE_LOCAL_MODE=false
+```
+Then install dependencies and start the frontend:
 ```bash
 cd web
 npm install
 npm run dev
 ```
-Open `http://localhost:5173` to test the POS terminal, customer pay flow, and receipt verification.
+Open `http://localhost:5173`:
+1. **Shop POS tab** (Merchant wallet `0x5bb58eb309A3cC7e0e8c15B14d71466b28E22bA0`): Sign an EIP-712 bill (**0 gas**), then click **Open Customer Pay Screen**.
+2. **Customer Pay tab** (Customer wallet with `tUSD8` + `tQDAY` gas): Approve `tUSD8` and settle the bill on-chain.
+3. *(Optional)* To redeploy contracts yourself, export a funded testnet key and run `bash real-testing/deploy-aevum.sh` (see [real-testing/README.md](real-testing/README.md)).
 
 ### 3. Standalone On-Chain Verification CLI
 Any judge or user can verify a payment transaction directly against the Aevum RPC with zero external dependencies:
 ```bash
-node verify/verify.mjs <txHash>
+node verify/verify.mjs 0x6b386d030e433530e67224bb1f51ae186eec57fa732eec9bd321e3a1d4c60f17
 ```
 
 ---
 
-## 📜 Deployed Contracts
+## 📜 Deployed Contracts & Explorer Proof
 
 | Contract | Address | Explorer Link |
 | :--- | :--- | :--- |
 | **`tUSD8` Stablecoin** | `0x456569838f1d43009A91ebA4263147Afd7233483` | [View Explorer](https://explorer-test.qday.info/address/0x456569838f1d43009A91ebA4263147Afd7233483) |
-| **`MerchantRegistry`** | Deployed on Aevum Testnet | [View Explorer](https://explorer-test.qday.info/) |
-| **`ShopBillPay`** | Deployed on Aevum Testnet | [View Explorer](https://explorer-test.qday.info/) |
+| **`MerchantRegistry`** | `0xB3Ac490b043c468706CE67029C1d63640D085BCa` | [View Explorer](https://explorer-test.qday.info/address/0xB3Ac490b043c468706CE67029C1d63640D085BCa) |
+| **`ShopBillPay`** | `0xB0da9c9A611E16FF10904C649bA6771277ca26A5` | [View Explorer](https://explorer-test.qday.info/address/0xB0da9c9A611E16FF10904C649bA6771277ca26A5) |
+
+- **Live Payment Proof**: [`0x6b386d030e433530e67224bb1f51ae186eec57fa732eec9bd321e3a1d4c60f17`](https://explorer-test.qday.info/tx/0x6b386d030e433530e67224bb1f51ae186eec57fa732eec9bd321e3a1d4c60f17) (Block `#4184566`, `$2.00 tUSD8` settled)
+- **Evidence Files**: [evidence/contracts.md](evidence/contracts.md) · [evidence/transactions.md](evidence/transactions.md) · [evidence/explorer-proof.md](evidence/explorer-proof.md)
 
 ---
 

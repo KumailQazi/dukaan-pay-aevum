@@ -15,3 +15,14 @@ broadcast/
 # System & IDE
 .DS_Store
 *.log
+
+# Local Resources, Engineering Docs & Social Posts
+resources/
+resource/
+engineering/
+post/
+posts/
+
+# Release archives & video binaries (hosted on YouTube)
+*.zip
+*.mp4

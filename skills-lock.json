@@ -1,12 +1,40 @@
 {
   "version": 2,
   "skills": {
+    "architecture-blueprint-generator": {
+      "source": "github/awesome-copilot",
+      "commit": "93fc8b9ee3ef56b9b5e7261e6ce92d314cb2c1cf",
+      "sourceType": "github",
+      "skillPath": "skills/architecture-blueprint-generator/SKILL.md",
+      "computedHash": "c18a34455f2903858f25dd633049dd019fee0bafb7e5a4c431d7cdb9bbc9f32a"
+    },
+    "design-doc-mermaid": {
+      "source": "SpillwaveSolutions/design-doc-mermaid",
+      "commit": "c36d83503d2ba9c1e51638dc2d8a34758a377dea",
+      "sourceType": "github",
+      "skillPath": "SKILL.md",
+      "computedHash": "964fe47363d1c14bd000215d9ad9461d8210f0ed809599abac8fc10847b0f130"
+    },
     "develop-secure-contracts": {
       "source": "OpenZeppelin/openzeppelin-skills",
       "commit": "f82d2d95880076cac83b8d3ee1bfe48defec0aff",
       "sourceType": "github",
       "skillPath": "skills/develop-secure-contracts/SKILL.md",
       "computedHash": "9ef589f59b2c7f8ddc3d1173e2e3301ca45525503d428a5853d461ea4959d270"
+    },
+    "documentation-and-adrs": {
+      "source": "addyosmani/agent-skills",
+      "commit": "e997ac5b9a74eab332d5e9793bb38a38c8cfdd74",
+      "sourceType": "github",
+      "skillPath": "skills/documentation-and-adrs/SKILL.md",
+      "computedHash": "deb39d7c8157563bc14a48f0d22003c82f4d8370b69c96efde476fe12318d188"
+    },
+    "documentation-writer": {
+      "source": "github/awesome-copilot",
+      "commit": "93fc8b9ee3ef56b9b5e7261e6ce92d314cb2c1cf",
+      "sourceType": "github",
+      "skillPath": "skills/documentation-writer/SKILL.md",
+      "computedHash": "b2de0a266264b7a994d9bf1b771d3b35ab3780d16ccd658ffceb2936d3df1db6"
     },
     "migrate-defender-to-cre": {
       "source": "OpenZeppelin/openzeppelin-skills",

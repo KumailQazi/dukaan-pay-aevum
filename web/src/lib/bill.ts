@@ -1,4 +1,5 @@
 import { verifyTypedData, type Address, type Hex } from 'viem';
+import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 
 export interface BillStruct {
   merchant: Address;
@@ -14,7 +15,7 @@ export const EIP712_DOMAIN = {
   name: 'DukaanPay',
   version: '1',
   chainId: 44005,
-  verifyingContract: '0x0000000000000000000000000000000000000000' as Address, // Replaced with deployed ShopBillPay address
+  verifyingContract: '0x0000000000000000000000000000000000000000' as Address,
 } as const;
 
 export const BILL_TYPES = {
@@ -28,6 +29,21 @@ export const BILL_TYPES = {
     { name: 'memo', type: 'string' },
   ],
 } as const;
+
+/**
+ * Safely serialize a BillStruct (converts BigInt fields to strings for JSON/QR).
+ */
+export function serializeBill(bill: BillStruct) {
+  return {
+    merchant: bill.merchant,
+    amount: bill.amount.toString(),
+    billId: bill.billId,
+    issuedAt: bill.issuedAt.toString(),
+    deadline: bill.deadline.toString(),
+    nonce: bill.nonce.toString(),
+    memo: bill.memo,
+  };
+}
 
 /**
  * Format raw 6-decimal units to human-readable string (e.g. 12500000 -> "$12.50")
@@ -48,9 +64,52 @@ export function parseTUSD8(valStr: string): bigint {
   const clean = valStr.replace('$', '').trim();
   const parts = clean.split('.');
   const whole = BigInt(parts[0] || '0');
-  let fractionStr = (parts[1] || '').padEnd(6, '0').slice(0, 6);
+  const fractionStr = (parts[1] || '').padEnd(6, '0').slice(0, 6);
   const fraction = BigInt(fractionStr);
   return whole * 1_000_000n + fraction;
+}
+
+/**
+ * Optional local Anvil test accounts loaded strictly from gitignored .env.local
+ */
+export function getLocalMerchantAccount() {
+  const pk = import.meta.env.VITE_LOCAL_MERCHANT_PK as Hex | undefined;
+  return pk ? privateKeyToAccount(pk) : getDemoMerchantAccount();
+}
+
+export function getLocalCustomerAccount() {
+  const pk = import.meta.env.VITE_LOCAL_CUSTOMER_PK as Hex | undefined;
+  return pk ? privateKeyToAccount(pk) : null;
+}
+
+/**
+ * Ephemeral in-browser demo merchant account for testing EIP-712 without MetaMask.
+ */
+let cachedDemoAccount: ReturnType<typeof privateKeyToAccount> | null = null;
+export function getDemoMerchantAccount() {
+  if (!cachedDemoAccount) {
+    cachedDemoAccount = privateKeyToAccount(generatePrivateKey());
+  }
+  return cachedDemoAccount;
+}
+
+/**
+ * Sign a bill using the local Anvil Merchant account (if configured) or ephemeral demo account.
+ */
+export async function signBillWithDemoMerchant(
+  verifyingContract: Address,
+  bill: BillStruct
+): Promise<Hex> {
+  const account = getLocalMerchantAccount();
+  return account.signTypedData({
+    domain: {
+      ...EIP712_DOMAIN,
+      verifyingContract,
+    },
+    types: BILL_TYPES,
+    primaryType: 'Bill',
+    message: bill,
+  });
 }
 
 /**
