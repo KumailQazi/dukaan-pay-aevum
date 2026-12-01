@@ -6,6 +6,7 @@ Built for the **QDay Aevum Builder Challenge #1** (Nov 16 – Dec 11, 2026).
 
 - **Demo Video (v2)**: [Watch on YouTube](https://youtu.be/SO_m4DVrK2k)
 - **Live Payment Proof**: [`0x6b386d030e433530e67224bb1f51ae186eec57fa732eec9bd321e3a1d4c60f17`](https://explorer-test.qday.info/tx/0x6b386d030e433530e67224bb1f51ae186eec57fa732eec9bd321e3a1d4c60f17) (Block `#4184566`, `$2.00 tUSD8`)
+- **Tags**: `Payments` · `Stablecoins` · `DeFi` · `EIP-712` · `QDay` · `Aevum`
 
 ---
 
