@@ -26,3 +26,6 @@ posts/
 # Release archives & video binaries (hosted on YouTube)
 *.zip
 *.mp4
+
+# Local Improvement Roadmap Implementation Plan
+IMPROVEMENT_ROADMAP_PLAN.md
