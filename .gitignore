@@ -29,3 +29,7 @@ posts/
 
 # Local Improvement Roadmap Implementation Plan
 IMPROVEMENT_ROADMAP_PLAN.md
+
+# Test output
+test-results/
+playwright-report/

@@ -5,6 +5,7 @@
 Built for the **QDay Aevum Builder Challenge #1** (Nov 16 – Dec 11, 2026).
 
 - **Demo Video (v2)**: [Watch on YouTube](https://youtu.be/SO_m4DVrK2k)
+- **Try it (local, zero-install tour)**: `cd web && npm install && npm run dev`, then open the banner's **Interactive Tour (Demo Mode)** — no wallet or tokens needed. A public hosted URL is **not yet deployed**; `web/vercel.json` ships ready for Vercel/Cloudflare Pages (SPA rewrite included).
 - **Live Payment Proof**: [`0x6b386d030e433530e67224bb1f51ae186eec57fa732eec9bd321e3a1d4c60f17`](https://explorer-test.qday.info/tx/0x6b386d030e433530e67224bb1f51ae186eec57fa732eec9bd321e3a1d4c60f17) (Block `#4184566`, `$2.00 tUSD8`)
 - **Tags**: `Payments` · `Stablecoins` · `DeFi` · `EIP-712` · `QDay` · `Aevum`
 
@@ -99,15 +100,19 @@ In conventional crypto payment checkouts:
 ### 1. Smart Contracts (Foundry)
 ```bash
 cd contracts
-forge test -vvv
+forge test -vvv                                   # unit + fuzz + invariant (fork test auto-skips offline)
+RUN_FORK_TESTS=true forge test --match-path test/ShopBillPayFork.t.sol -vvv   # live Aevum fork test
 ```
-All 6 core invariant and security tests will execute:
-- `test_HappyPathPayment`: Verifies exact 6-decimal token deltas on customer and merchant.
-- `test_RevertWhen_AmountTampered`: Reverts when customer modifies amount.
-- `test_RevertWhen_DoublePaymentAttempted`: Reverts with `NonceUsed` / `BillAlreadyPaid`.
-- `test_RevertWhen_BillExpired`: Reverts when mined past deadline.
-- `test_RevertWhen_MerchantUnregistered`: Reverts for unverified merchant.
-- `test_RevertWhen_ZeroAmount`: Reverts on zero value.
+The suite covers:
+- `test_HappyPathPayment`: exact 6-decimal token deltas, zero contract custody.
+- `test_RevertWhen_AmountTampered`, `test_RevertWhen_DoublePaymentAttempted`, `test_RevertWhen_BillExpired`, `test_RevertWhen_MerchantUnregistered`, `test_RevertWhen_ZeroAmount`.
+- `test_RevertWhen_BillIdReusedWithNewNonce`: same `billId` under a new nonce reverts `BillIdAlreadyUsed`; historical `billPayer`/`billPaidAt` stay immutable.
+- `test_RevertWhen_FeeOnTransferToken`: fee-on-transfer tokens revert `FeeOnTransferToken`.
+- `test_PayWithPermit_HappyPath`, `test_PayWithPermit_SucceedsAfterPermitFrontRun`, `test_RevertWhen_PermitInvalidOrExpired`: 1-signature EIP-2612 checkout and front-run tolerance.
+- `test_MerchantRegistry_VerifiedVsRegisteredAndResetOnRename`: `isVerified` separation and reset-on-self-edit.
+- `testFuzz_PayValidAmounts`: fuzzed amounts/nonces with exact deltas and immutable records.
+- `invariant_ZeroCustodyAndBalanceConservation`: 128k invariant calls assert contract balance stays 0 and token supply is conserved across `pay` and `payWithPermit`.
+- `testFork_AevumLiveTUSD8PayWithPermit`: runs against live `tUSD8` (`0x4565…3483`) on the Aevum RPC and settles a real `$2.00` permit payment on a fork.
 
 ### 2. Frontend Setup & Configuration (Vite + React + Viem)
 Copy `.env.example` into `web/.env` and configure the live Aevum Testnet addresses:
@@ -135,11 +140,42 @@ Open `http://localhost:5173`:
 2. **Customer Pay tab** (Customer wallet with `tUSD8` + `tQDAY` gas): Approve `tUSD8` and settle the bill on-chain.
 3. *(Optional)* To redeploy contracts yourself, export a funded testnet key and run `bash real-testing/deploy-aevum.sh` (see [real-testing/README.md](real-testing/README.md)).
 
-### 3. Standalone On-Chain Verification CLI
+### 3. Standalone On-Chain Verification CLI (fail-closed)
 Any judge or user can verify a payment transaction directly against the Aevum RPC with zero external dependencies:
 ```bash
 node verify/verify.mjs 0x6b386d030e433530e67224bb1f51ae186eec57fa732eec9bd321e3a1d4c60f17
+node verify/verify.mjs <txHash> --rpc <url> --contract <ShopBillPay> --tusd8 <token>
+node --test verify/verify.test.mjs        # 12 offline unit + CLI exit-code tests
 ```
+Exit code `0` only when the receipt succeeded, contains a well-formed `BillPaid` from the allowlisted `ShopBillPay` (`0xb0da…26a5` by default, overridable with `--contract`), **and** an exact `tUSD8` `Transfer` from payer → merchant for the settled amount. Anything else (missing receipt, reverted tx, untrusted emitter, mismatched/missing transfer, malformed log, RPC error) prints `INVALID / UNPROVEN` and exits `1`.
+
+### 4. Frontend Build & E2E Tests
+```bash
+cd web
+npm run build            # tsc + vite build
+npx playwright test      # 4 Playwright E2E tests (demo checkout, edge cases, ?pay= deep link, Z-report CSV)
+```
+
+---
+
+## 🧭 v2 Upgrade Status (IMPROVEMENT_ROADMAP.md)
+
+| Roadmap item | Status |
+| :--- | :--- |
+| **P0.1** Hardened fail-closed `verify.mjs` | ✅ Done + 12 tests |
+| **P0.2** `billId` uniqueness (`BillIdAlreadyUsed`, immutable records) | ✅ Done in source + tests |
+| **P0.3** Registered vs Verified shops (`isVerified`, `verifyMerchant`, reset on self-edit) + UI badge | ✅ Done in source + tests |
+| **P1.4** Hosted demo URL | ⚠️ Not deployed (no hosting account connected). `web/vercel.json` + `npm run build` are ready; the in-app **Interactive Tour (Demo Mode)** gives a zero-wallet walkthrough locally. |
+| **P1.5** 1-signature EIP-2612 `payWithPermit` + UI permit flow with approve/pay fallback | ✅ Done in source + tests (incl. live-tUSD8 fork test) |
+| **P2.6** Expanded Foundry tests (unit, fuzz, invariant, live fork) + Playwright E2E | ✅ Done |
+| **P2.7** Daily Z-Report CSV from ≤900-block chunked `eth_getLogs` in Shop POS | ✅ Done + E2E test |
+| **Redeploy v2 contracts to Aevum Testnet** | ⚠️ Not done (needs funded deployer key; v1 contracts are immutable). Until redeploy, the live web app transparently falls back to legacy `getMerchant` and approve+pay. |
+
+### v2 contract functions (after redeploy)
+- `ShopBillPay.payWithPermit(bill, merchantSig, permitDeadline, v, r, s)` — one transaction using tUSD8's EIP-2612 permit (`name = "tUSD8"`, `version = "2"`), skipping the permit step if allowance is already set (front-run safe).
+- `ShopBillPay` reverts `BillIdAlreadyUsed(billId)` if a `billId` was already settled under any nonce.
+- `MerchantRegistry.isVerified(address)`, `verifyMerchant(address,bool)` (owner only); `Merchant` tuple gains a trailing `isVerified` field; self-editing resets verification.
+- Deploy script registers the demo shop via `registerMerchantByAdmin` so it starts verified.
 
 ---
 

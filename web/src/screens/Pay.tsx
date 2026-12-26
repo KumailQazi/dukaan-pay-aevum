@@ -16,8 +16,10 @@ import {
   MERCHANT_REGISTRY_ADDRESS,
   ERC20_ABI,
   SHOP_BILL_PAY_ABI,
-  MERCHANT_REGISTRY_ABI,
+  fetchMerchantProfile,
 } from '../lib/contracts';
+import { MerchantTrustBadge } from '../components/MerchantTrustBadge';
+import { signTusd8Permit, defaultPermitDeadline } from '../lib/permit';
 import {
   ShieldCheck,
   AlertTriangle,
@@ -34,6 +36,8 @@ interface PayScreenProps {
   initialShopName?: string | null;
   onTxSettled?: (txHash: Hex, isSimulated: boolean) => void;
   onOpenVerify?: (txHash: Hex) => void;
+  /** Interactive Tour (Demo Mode): always use the in-browser simulated wallet. */
+  forceDemoMode?: boolean;
 }
 
 type PaymentUIState =
@@ -53,6 +57,7 @@ export const PayScreen: React.FC<PayScreenProps> = ({
   initialShopName,
   onTxSettled,
   onOpenVerify,
+  forceDemoMode = false,
 }) => {
   const [bill, setBill] = useState<BillStruct | null>(initialBill || null);
   const [signature, setSignature] = useState<Hex | null>(initialSignature || null);
@@ -71,7 +76,9 @@ export const PayScreen: React.FC<PayScreenProps> = ({
     initialShopName || "Mary's Chai & Groceries"
   );
   const [merchantLocation, setMerchantLocation] = useState<string>('');
+  const [registryRegistered, setRegistryRegistered] = useState<boolean>(false);
   const [registryVerified, setRegistryVerified] = useState<boolean>(false);
+  const [paidViaPermit, setPaidViaPermit] = useState<boolean>(false);
   const [revertMessage, setRevertMessage] = useState<string>('');
   const [priorTxLink, setPriorTxLink] = useState<Hex | null>(null);
 
@@ -105,17 +112,14 @@ export const PayScreen: React.FC<PayScreenProps> = ({
   const fetchMerchantInfo = async (merchantAddr: Address) => {
     if (MERCHANT_REGISTRY_ADDRESS === ZERO_ADDRESS) return;
     try {
-      const info = await publicClient.readContract({
-        address: MERCHANT_REGISTRY_ADDRESS,
-        abi: MERCHANT_REGISTRY_ABI,
-        functionName: 'getMerchant',
-        args: [merchantAddr],
-      });
+      const info = await fetchMerchantProfile(merchantAddr);
       if (info && info.isRegistered) {
         setMerchantName(info.name);
         setMerchantLocation(info.location);
-        setRegistryVerified(true);
+        setRegistryRegistered(true);
+        setRegistryVerified(info.isVerified);
       } else {
+        setRegistryRegistered(false);
         setRegistryVerified(false);
       }
     } catch (err) {
@@ -243,7 +247,7 @@ export const PayScreen: React.FC<PayScreenProps> = ({
 
   const connectWallet = async () => {
     const ethereum = (window as any).ethereum;
-    if (!ethereum) {
+    if (!ethereum || forceDemoMode) {
       connectLocalOrDemoWallet();
       return;
     }
@@ -261,7 +265,7 @@ export const PayScreen: React.FC<PayScreenProps> = ({
 
   const connectLocalOrDemoWallet = () => {
     const localCust = getLocalCustomerAccount();
-    if (IS_LOCAL_ANVIL && localCust && SHOP_BILL_PAY_ADDRESS !== ZERO_ADDRESS) {
+    if (!forceDemoMode && IS_LOCAL_ANVIL && localCust && SHOP_BILL_PAY_ADDRESS !== ZERO_ADDRESS) {
       setUserAddress(localCust.address);
       setWalletMode('local_anvil');
       setCurrentChainId(44005);
@@ -305,7 +309,7 @@ export const PayScreen: React.FC<PayScreenProps> = ({
     }
 
     // In pure browser simulation mode only, short-circuit idempotency
-    if (walletMode === 'sim' && settledBillIds[bill.billId]) {
+    if ((forceDemoMode || walletMode === 'sim') && settledBillIds[bill.billId]) {
       setUiState('REVERTED_WITH_REASON');
       setPriorTxLink(settledBillIds[bill.billId]);
       setRevertMessage(
@@ -317,7 +321,7 @@ export const PayScreen: React.FC<PayScreenProps> = ({
     setUiState('WAITING_FOR_WALLET');
 
     try {
-      if (walletMode === 'sim' || SHOP_BILL_PAY_ADDRESS === ZERO_ADDRESS) {
+      if (forceDemoMode || walletMode === 'sim' || SHOP_BILL_PAY_ADDRESS === ZERO_ADDRESS) {
         await new Promise((r) => setTimeout(r, 900));
         const simTxHash = ('0x' +
           Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join('')) as Hex;
@@ -327,6 +331,7 @@ export const PayScreen: React.FC<PayScreenProps> = ({
         setUiState('SUBMITTED_CONFIRMING');
         await new Promise((r) => setTimeout(r, 1500));
         setConfirmedBlock(4010742n);
+        setPaidViaPermit(false);
         setSettledBillIds((prev) => ({ ...prev, [bill.billId]: simTxHash }));
         onTxSettled?.(simTxHash, true);
         setUiState('CONFIRMED');
@@ -366,7 +371,7 @@ export const PayScreen: React.FC<PayScreenProps> = ({
         args: [bill.merchant],
       });
 
-      // Check allowance and approve if needed
+      // Check allowance: below the bill amount, try 1-signature EIP-2612 permit checkout first.
       const currentAllowance = await publicClient.readContract({
         address: TUSD8_ADDRESS,
         abi: ERC20_ABI,
@@ -374,25 +379,80 @@ export const PayScreen: React.FC<PayScreenProps> = ({
         args: [payerAddr, SHOP_BILL_PAY_ADDRESS],
       });
 
+      const sig = signature || ('0x' + '00'.repeat(65) as Hex);
+      let hash!: Hex;
+      let usedPermit = false;
+
       if (currentAllowance < bill.amount) {
-        const approveHash = await walletClient.writeContract({
-          address: TUSD8_ADDRESS,
-          abi: ERC20_ABI,
-          functionName: 'approve',
-          args: [SHOP_BILL_PAY_ADDRESS, bill.amount],
+        let settledViaPermit = false;
+        try {
+          const nowSec = BigInt(Math.floor(Date.now() / 1000));
+          const permitDeadline = defaultPermitDeadline(bill.deadline, nowSec);
+          if (permitDeadline > nowSec && typeof (walletClient as any).signTypedData === 'function') {
+            const tokenNonce = await publicClient.readContract({
+              address: TUSD8_ADDRESS,
+              abi: ERC20_ABI,
+              functionName: 'nonces',
+              args: [payerAddr],
+            });
+            const permit = await signTusd8Permit(
+              (walletClient as any).signTypedData.bind(walletClient),
+              {
+                owner: payerAddr,
+                spender: SHOP_BILL_PAY_ADDRESS,
+                value: bill.amount,
+                nonce: tokenNonce,
+                deadline: permitDeadline,
+              }
+            );
+            hash = await walletClient.writeContract({
+              address: SHOP_BILL_PAY_ADDRESS,
+              abi: SHOP_BILL_PAY_ABI,
+              functionName: 'payWithPermit',
+              args: [bill, sig, permit.deadline, permit.v, permit.r, permit.s],
+              account: payerAddr,
+            });
+            usedPermit = true;
+            settledViaPermit = true;
+          }
+        } catch (permitErr: any) {
+          const pmsg = permitErr?.shortMessage || permitErr?.message || '';
+          if (pmsg.includes('User rejected') || pmsg.includes('user rejected') || permitErr?.code === 4001) {
+            throw permitErr;
+          }
+          // Token/chain without EIP-2612 permit (e.g. LocalUSD8 mock) — fall back to approve + pay.
+          console.warn('1-sig permit checkout unavailable, falling back to approve + pay:', permitErr?.message || permitErr);
+        }
+
+        if (!settledViaPermit) {
+          const approveHash = await walletClient.writeContract({
+            address: TUSD8_ADDRESS,
+            abi: ERC20_ABI,
+            functionName: 'approve',
+            args: [SHOP_BILL_PAY_ADDRESS, bill.amount],
+            account: payerAddr,
+          });
+          await publicClient.waitForTransactionReceipt({ hash: approveHash });
+
+          hash = await walletClient.writeContract({
+            address: SHOP_BILL_PAY_ADDRESS,
+            abi: SHOP_BILL_PAY_ABI,
+            functionName: 'pay',
+            args: [bill, sig],
+            account: payerAddr,
+          });
+        }
+      } else {
+        hash = await walletClient.writeContract({
+          address: SHOP_BILL_PAY_ADDRESS,
+          abi: SHOP_BILL_PAY_ABI,
+          functionName: 'pay',
+          args: [bill, sig],
           account: payerAddr,
         });
-        await publicClient.waitForTransactionReceipt({ hash: approveHash });
       }
 
-      const sig = signature || ('0x' + '00'.repeat(65) as Hex);
-      const hash = await walletClient.writeContract({
-        address: SHOP_BILL_PAY_ADDRESS,
-        abi: SHOP_BILL_PAY_ABI,
-        functionName: 'pay',
-        args: [bill, sig],
-        account: payerAddr,
-      });
+      setPaidViaPermit(usedPermit);
 
       setTxHash(hash);
       setIsSimulatedTx(false);
@@ -408,6 +468,7 @@ export const PayScreen: React.FC<PayScreenProps> = ({
         });
         setMerchantDelta(merchantBalAfter - merchantBalBefore);
         setConfirmedBlock(receipt.blockNumber);
+        setPaidViaPermit(usedPermit);
         setSettledBillIds((prev) => ({ ...prev, [bill.billId]: hash }));
         refreshCustomerBalance(payerAddr);
         onTxSettled?.(hash, false);
@@ -421,6 +482,14 @@ export const PayScreen: React.FC<PayScreenProps> = ({
       const msg = err?.shortMessage || err?.message || '';
       if (msg.includes('User rejected') || msg.includes('user rejected') || err?.code === 4001) {
         setUiState('REJECTED_BY_USER');
+      } else if (msg.includes('BillIdAlreadyUsed')) {
+        setUiState('REVERTED_WITH_REASON');
+        setRevertMessage(
+          'BillIdAlreadyUsed: This bill reference was already settled under another nonce. Historical receipts are immutable.'
+        );
+      } else if (msg.includes('PermitFailed')) {
+        setUiState('REVERTED_WITH_REASON');
+        setRevertMessage('PermitFailed: EIP-2612 permit signature was invalid or expired.');
       } else if (msg.includes('NonceUsed') || msg.includes('BillAlreadyPaid')) {
         setPriorTxLink(settledBillIds[bill.billId] || null);
         setUiState('REVERTED_WITH_REASON');
@@ -637,6 +706,14 @@ export const PayScreen: React.FC<PayScreenProps> = ({
                   <span className="text-[#576266]">Block Confirmed:</span>
                   <span>#{confirmedBlock?.toString()}</span>
                 </div>
+                {!isSimulatedTx && (
+                  <div className="flex justify-between">
+                    <span className="text-[#576266]">Checkout:</span>
+                    <span className="font-semibold text-[#11181A]">
+                      {paidViaPermit ? '1-Sig EIP-2612 Permit' : 'Approve + Pay'}
+                    </span>
+                  </div>
+                )}
                 <div className="flex justify-between items-center pt-1 border-t border-[#12574A22]">
                   <span className="text-[#576266]">Tx Hash:</span>
                   {isSimulatedTx ? (
@@ -723,22 +800,10 @@ export const PayScreen: React.FC<PayScreenProps> = ({
           return (
           <div className="py-4">
             <div className="text-center my-3">
-              <span
-                className={`inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-wider px-2.5 py-0.5 rounded-full ${
-                  registryVerified
-                    ? 'bg-[#DBE7E1] text-[#0C3F35] font-semibold'
-                    : 'bg-[#EFEEE8] text-[#576266]'
-                }`}
-              >
-                {registryVerified ? (
-                  <>
-                    <ShieldCheck className="w-3.5 h-3.5 text-[#12574A]" />
-                    Verified Shop Checkout · MerchantRegistry
-                  </>
-                ) : (
-                  'Payee (Confirmation of Payee)'
-                )}
-              </span>
+              <MerchantTrustBadge
+                isRegistered={registryRegistered}
+                isVerified={registryVerified}
+              />
               <h2 className="font-display font-bold text-2xl text-[#11181A] mt-2">
                 {merchantName}
               </h2>
@@ -790,12 +855,22 @@ export const PayScreen: React.FC<PayScreenProps> = ({
               <span>Off-chain EIP-712 signed by merchant. Zero gas for shop.</span>
             </div>
 
-            {!IS_LOCAL_ANVIL && !registryVerified && MERCHANT_REGISTRY_ADDRESS !== ZERO_ADDRESS && (
+            {!IS_LOCAL_ANVIL && !registryRegistered && MERCHANT_REGISTRY_ADDRESS !== ZERO_ADDRESS && (
               <div className="flex items-start gap-2 p-3 bg-[#F2E2DF] border border-[#9A2A2444] rounded-lg text-xs font-mono text-[#9A2A24] mb-4">
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>
                   Unregistered demo merchant ({bill.merchant.slice(0, 6)}...{bill.merchant.slice(-4)}).
                   On live Aevum Testnet, go to <strong>Shop POS</strong> and sign a bill with your registered merchant wallet first.
+                </span>
+              </div>
+            )}
+
+            {!IS_LOCAL_ANVIL && registryRegistered && !registryVerified && (
+              <div className="flex items-start gap-2 p-3 bg-[#F4E6C8] border border-[#9A6A1444] rounded-lg text-xs font-mono text-[#7A5410] mb-4">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>
+                  This shop self-registered its name and is <strong>not admin-verified</strong>.
+                  Only pay if you trust the payee address above.
                 </span>
               </div>
             )}
@@ -809,7 +884,7 @@ export const PayScreen: React.FC<PayScreenProps> = ({
                   Connect MetaMask Wallet
                 </button>
                 <button
-                  onClick={connectLocalOrDemoWallet}
+                  onClick={() => connectLocalOrDemoWallet()}
                   className="w-full bg-[#EFEEE8] hover:bg-[#E4E3DD] border border-[#11181A22] text-[#11181A] py-2.5 px-4 rounded-xl font-mono text-xs uppercase tracking-wider font-semibold transition"
                 >
                   {IS_LOCAL_ANVIL && SHOP_BILL_PAY_ADDRESS !== ZERO_ADDRESS

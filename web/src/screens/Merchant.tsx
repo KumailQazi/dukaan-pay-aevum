@@ -12,7 +12,9 @@ import {
   type BillStruct,
 } from '../lib/bill';
 import { IS_LOCAL_ANVIL } from '../chains/aevum';
-import { SHOP_BILL_PAY_ADDRESS } from '../lib/contracts';
+import { SHOP_BILL_PAY_ADDRESS, fetchMerchantProfile, type MerchantProfile } from '../lib/contracts';
+import { MerchantTrustBadge } from '../components/MerchantTrustBadge';
+import { ZReportPanel } from '../components/ZReportPanel';
 import { Store, ArrowRight, Copy, Check } from 'lucide-react';
 
 interface MerchantScreenProps {
@@ -28,6 +30,15 @@ export const MerchantScreen: React.FC<MerchantScreenProps> = ({ onBillCreated })
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
   const [connectedWallet, setConnectedWallet] = useState<Address | null>(null);
   const [connectedAccounts, setConnectedAccounts] = useState<Address[]>([]);
+  const [merchantProfile, setMerchantProfile] = useState<MerchantProfile | null>(null);
+
+  useEffect(() => {
+    if (!connectedWallet) {
+      setMerchantProfile(null);
+      return;
+    }
+    fetchMerchantProfile(connectedWallet).then(setMerchantProfile);
+  }, [connectedWallet]);
 
   useEffect(() => {
     const ethereum = typeof window !== 'undefined' ? (window as any).ethereum : null;
@@ -138,7 +149,8 @@ export const MerchantScreen: React.FC<MerchantScreenProps> = ({ onBillCreated })
   };
 
   return (
-    <div className="max-w-xl mx-auto my-6 bg-[#FBFAF7] border border-[#11181A22] rounded-2xl shadow-xl p-6 font-sans">
+    <div className="max-w-xl mx-auto my-6 space-y-4 font-sans">
+    <div className="bg-[#FBFAF7] border border-[#11181A22] rounded-2xl shadow-xl p-6">
       <div className="flex items-center justify-between gap-2.5 pb-4 border-b border-[#11181A15]">
         <div className="flex items-center gap-2.5">
           <Store className="w-5 h-5 text-[#12574A]" />
@@ -176,6 +188,16 @@ export const MerchantScreen: React.FC<MerchantScreenProps> = ({ onBillCreated })
           </button>
         </div>
       </div>
+
+      {connectedWallet && (
+        <div className="mt-3 flex items-center justify-between gap-2 flex-wrap">
+          <span className="font-mono text-[10px] uppercase tracking-wider text-[#576266]">Payee trust tier</span>
+          <MerchantTrustBadge
+            isRegistered={merchantProfile?.isRegistered ?? false}
+            isVerified={merchantProfile?.isVerified ?? false}
+          />
+        </div>
+      )}
 
       {!signedBill ? (
         <form onSubmit={handleSignWithWallet} className="my-5 space-y-4">
@@ -311,6 +333,10 @@ export const MerchantScreen: React.FC<MerchantScreenProps> = ({ onBillCreated })
         </div>
         );
       })()}
+    </div>
+    <ZReportPanel
+      defaultMerchant={connectedWallet ?? (getLocalMerchantAccount().address as Address)}
+    />
     </div>
   );
 };
