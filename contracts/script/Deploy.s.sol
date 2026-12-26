@@ -33,7 +33,7 @@ contract DeployScript is Script {
         console2.log("ShopBillPay deployed at:", address(payment));
 
         // 3. Register initial demo shop
-        registry.registerMerchant("Mary's Chai & Groceries", "Shop #4, Anarkali, Lahore", "Retail & Cafe");
+        registry.registerMerchantByAdmin(msg.sender, "Mary's Chai & Groceries", "Shop #4, Anarkali, Lahore", "Retail & Cafe");
         console2.log("Registered initial demo shop for deployer");
 
         vm.stopBroadcast();

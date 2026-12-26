@@ -42,7 +42,7 @@ contract DeployLocalScript is Script {
         ShopBillPay payment = new ShopBillPay(address(tusd8), address(registry));
 
         // Register Merchant (#0) in Confirmation of Payee Registry
-        registry.registerMerchant("Mary's Chai & Groceries", "Shop #4, Anarkali, Lahore", "Retail & Cafe");
+        registry.registerMerchantByAdmin(MERCHANT_ADDR, "Mary's Chai & Groceries", "Shop #4, Anarkali, Lahore", "Retail & Cafe");
 
         // Mint 1,000.00 tUSD8 (6 decimals) to Customer (#1) and 100.00 tUSD8 to Merchant (#0)
         tusd8.mint(CUSTOMER_ADDR, 1_000 * 10**6);
